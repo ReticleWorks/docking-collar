@@ -1,0 +1,31 @@
+{
+  "provider": {
+    "id": "fixturehttp",
+    "origin": "http://127.0.0.1:9090",
+    "public": true,
+    "allow_http": true,
+    "bounds": {
+      "timeout_ms": 3000,
+      "request_bytes": 4096,
+      "response_bytes": 4096,
+      "pages": 1,
+      "requests_per_minute": 60
+    }
+  },
+  "routes": [
+    {
+      "name": "fixture_http_read",
+      "aliases": ["fixture_http_alias"],
+      "provider": "fixturehttp",
+      "operation": "record",
+      "description": "Read the example record.",
+      "effect": "read",
+      "input_schema": {"type": "object", "additionalProperties": false, "properties": {}},
+      "method": "GET",
+      "path": "/record",
+      "resources": {},
+      "profiles": ["full"],
+      "projector": "verified"
+    }
+  ]
+}

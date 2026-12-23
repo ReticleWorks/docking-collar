@@ -1,0 +1,11 @@
+{
+  "policy": "policy.json",
+  "bearer_file": "keys/reader.token",
+  "audit_dir": "state",
+  "tracks": [
+    {"name": "documents", "root": "documents", "read_only": true}
+  ],
+  "http_services": [],
+  "mcp_services": [],
+  "messaging": {}
+}
