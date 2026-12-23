@@ -1,11 +1,12 @@
 # Docking Collar
 
 [Docking Collar](https://github.com/ReticleWorks/docking-collar) is a standalone
-Go server for the Model Context Protocol (MCP). Give a client a folder it can
-read and a separate workspace where it can save results. Docking Collar checks
-each call against a local policy. You can also connect HTTP services, remote
-MCP tools and a message store. The local example needs no accounts or hosted
-services.
+Go server for the Model Context Protocol (MCP) built around one idea: **bring
+agents to your work, rather than moving your work into each agent.** Your files,
+tools, and shared context stay where they live, and each MCP client docks in
+under a local policy that controls exactly what it can read, write, or call. You
+can connect local folders, HTTP services, remote MCP tools, and a message
+store—and the local quick start needs no accounts or hosted services.
 
 ## Try it on Linux
 
@@ -93,5 +94,6 @@ listed in [go.mod](go.mod).
 
 ## License
 
-Docking Collar is available under the [MIT License](LICENSE). See the
+Built by Reticle Works. Docking Collar is available under the
+[MIT License](LICENSE) (`Copyright (c) 2026 Reticle Works`). See the
 [third-party notices](THIRD_PARTY_NOTICES.md) for dependency and Unicode terms.
