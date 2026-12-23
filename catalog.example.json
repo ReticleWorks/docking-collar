@@ -1,31 +1,81 @@
 {
   "provider": {
-    "id": "fixturehttp",
-    "origin": "http://127.0.0.1:9090",
+    "id": "github",
+    "origin": "https://api.github.com",
     "public": true,
-    "allow_http": true,
+    "static_headers": {
+      "Accept": "application/vnd.github+json",
+      "X-GitHub-Api-Version": "2022-11-28"
+    },
     "bounds": {
-      "timeout_ms": 3000,
+      "timeout_ms": 10000,
       "request_bytes": 4096,
-      "response_bytes": 4096,
+      "response_bytes": 1048576,
       "pages": 1,
-      "requests_per_minute": 60
+      "requests_per_minute": 30
     }
   },
   "routes": [
     {
-      "name": "fixture_http_read",
-      "aliases": ["fixture_http_alias"],
-      "provider": "fixturehttp",
-      "operation": "record",
-      "description": "Read the example record.",
+      "name": "github_get_repository",
+      "operation": "get_repository",
+      "description": "Read the description, language, stars and links of one public GitHub repository.",
       "effect": "read",
-      "input_schema": {"type": "object", "additionalProperties": false, "properties": {}},
       "method": "GET",
-      "path": "/record",
-      "resources": {},
-      "profiles": ["full"],
-      "projector": "verified"
+      "path": "/repos/{owner}/{repo}",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "owner": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "repo": {
+            "type": "string",
+            "maxLength": 100
+          }
+        },
+        "required": [
+          "owner",
+          "repo"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "github_list_issues",
+      "operation": "list_issues",
+      "description": "List the open issues and pull requests of one public GitHub repository.",
+      "effect": "read",
+      "method": "GET",
+      "path": "/repos/{owner}/{repo}/issues",
+      "query": {
+        "per_page": "limit"
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "owner": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "repo": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 30,
+            "default": 10
+          }
+        },
+        "required": [
+          "owner",
+          "repo"
+        ],
+        "additionalProperties": false
+      }
     }
   ]
 }

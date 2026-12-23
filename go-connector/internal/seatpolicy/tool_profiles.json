@@ -1,9 +1,0 @@
-{
-  "prefixes": {
-    "core": ["fs_", "agent_", "connector_"],
-    "files": ["fs_"],
-    "messaging": ["agent_"]
-  },
-  "personal": {"status": ["ping"]},
-  "row_profiles": []
-}
