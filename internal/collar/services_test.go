@@ -291,7 +291,7 @@ func TestExampleCatalog(t *testing.T) {
 	}
 	f.write(t, "github.json", catalog)
 	f.write(t, "collar.json", config)
-	f.grant(t, "writer", object{"services": []string{"github"}})
+	f.grant(t, "writer", object{"services": []string{"github"}, "service_writes": []string{}})
 	requireRun(t, "doctor", "--config", f.config)
 	provider := catalog["provider"].(object)
 	provider["origin"], provider["allow_http"] = web.URL, true
