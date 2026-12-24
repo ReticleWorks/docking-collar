@@ -3,6 +3,12 @@
 This project uses [semantic versioning](https://semver.org/). Until 1.0, a minor
 version can change the configuration.
 
+## 0.4.0
+
+### Added
+
+- An architecture diagram in the README, with a version for small screens.
+
 ## 0.3.0
 
 ### Added

@@ -1,0 +1,191 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 2697" width="400" height="2697" role="img" aria-labelledby="t d">
+  <title id="t">Docking Collar architecture</title>
+  <desc id="d">AI agents connect through four doors: a local program over stdio, HTTP with a key, OAuth 2.1 with PKCE, or the collar command line. Local agents include Claude Code, Codex, Gemini CLI, Antigravity, Devin CLI, Amp, Muse Code, OpenCode, Goose, Grok Build, OMP and Hermes Agent. Editors and desktop apps include VS Code, Cursor, Zed, Cline, Claude Desktop and Devin Desktop. Web and cloud agents include Claude.ai, ChatGPT, Codex cloud, Devin cloud, Gemini web and Grok. Scripts, CI jobs, chat bots and your own app can connect too. Docking Collar is one Go binary for Linux and macOS. Many agents can use it at once. A policy check runs on every call: writes are off until granted, and destructive operations are granted by name. Docking Collar keeps service credentials, records file and service writes, keeps paths inside shared folders, moves large files through single-use links, and runs messaging on NATS JetStream. Your folders, services and JetStream server stay where they are. There are 24 starter packs: 11 that read and write, 8 that only read, and 5 ways of working. You can add your own JSON API or MCP server.</desc>
+  <style>
+    text { fill:#17252c; }
+    .bg { fill:#fbfaf7; stroke:#d9dcd8; }
+    .core { fill:#e6f0f1; stroke:#1d6c77; }
+    .card { fill:#ffffff; stroke:#c6d0d3; }
+    .chip { fill:#e6f0f1; }
+    .flow { stroke:#1d6c77; }
+    .head, .verb { fill:#1d6c77; }
+    .lead, .body { fill:#4c5b63; }
+    text { font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif; }
+    .core { stroke-width:1.5; }
+    .flow { fill:none; stroke-width:1.75; }
+    .title { font-size:25px; font-weight:700; }
+    .lead { font-size:15.5px; }
+    .column { font-size:17px; font-weight:700; }
+    .name { font-size:15.5px; font-weight:650; }
+    .body { font-size:14.5px; }
+    .item { font-size:14px; font-weight:500; }
+    .verb { font-size:14px; font-weight:600; }
+    .mid { text-anchor:middle; }
+    @media (prefers-color-scheme: dark) {
+      text { fill:#eaf0f1; }
+      .bg { fill:#10181c; stroke:#2c3a41; }
+      .core { fill:#15292e; stroke:#5fb6c1; }
+      .card { fill:#1b272d; stroke:#3a4b53; }
+      .chip { fill:#2b424a; }
+      .flow { stroke:#5fb6c1; }
+      .head, .verb { fill:#5fb6c1; }
+      .lead, .body { fill:#a9b8be; }
+    }
+  </style>
+  <rect class="bg" x="0.5" y="0.5" width="399" height="2696" rx="14"/>
+
+  <!-- Headline -->
+  <text class="title" x="16" y="40">Bring agents to your work</text>
+  <text class="lead" x="16" y="64">rather than moving your work into each agent.</text>
+
+  <!-- Agents -->
+  <text class="column" x="16" y="102">Your agents</text>
+  <text class="body" x="16" y="122">Any MCP client, such as</text>
+  <rect class="card" x="16" y="133" width="368" height="208" rx="8"/>
+  <text class="name" x="30" y="159.5">Local agents</text>
+  <text class="body" x="30" y="180.5">stdio, or HTTP with a key</text>
+  <rect class="chip" x="28" y="191.5" width="111" height="29" rx="14.5"/><text class="item mid" x="83.5" y="210.7">Claude Code</text>
+  <rect class="chip" x="145" y="191.5" width="60" height="29" rx="14.5"/><text class="item mid" x="175" y="210.7">Codex</text>
+  <rect class="chip" x="211" y="191.5" width="102" height="29" rx="14.5"/><text class="item mid" x="262" y="210.7">Gemini CLI</text>
+  <rect class="chip" x="28" y="226.5" width="111" height="29" rx="14.5"/><text class="item mid" x="83.5" y="245.7">Antigravity</text>
+  <rect class="chip" x="145" y="226.5" width="94" height="29" rx="14.5"/><text class="item mid" x="192" y="245.7">Devin CLI</text>
+  <rect class="chip" x="245" y="226.5" width="94" height="29" rx="14.5"/><text class="item mid" x="292" y="245.7">Muse Code</text>
+  <rect class="chip" x="28" y="261.5" width="85" height="29" rx="14.5"/><text class="item mid" x="70.5" y="280.7">OpenCode</text>
+  <rect class="chip" x="119" y="261.5" width="102" height="29" rx="14.5"/><text class="item mid" x="170" y="280.7">Grok Build</text>
+  <rect class="chip" x="227" y="261.5" width="119" height="29" rx="14.5"/><text class="item mid" x="286.5" y="280.7">Hermes Agent</text>
+  <rect class="chip" x="28" y="296.5" width="60" height="29" rx="14.5"/><text class="item mid" x="58" y="315.7">Goose</text>
+  <rect class="chip" x="94" y="296.5" width="43" height="29" rx="14.5"/><text class="item mid" x="115.5" y="315.7">Amp</text>
+  <rect class="chip" x="143" y="296.5" width="43" height="29" rx="14.5"/><text class="item mid" x="164.5" y="315.7">OMP</text>
+  <rect class="card" x="16" y="351" width="368" height="138" rx="8"/>
+  <text class="name" x="30" y="377.5">Editors and desktop</text>
+  <text class="body" x="30" y="398.5">stdio, or HTTP with a key</text>
+  <rect class="chip" x="28" y="409.5" width="77" height="29" rx="14.5"/><text class="item mid" x="66.5" y="428.7">VS Code</text>
+  <rect class="chip" x="111" y="409.5" width="68" height="29" rx="14.5"/><text class="item mid" x="145" y="428.7">Cursor</text>
+  <rect class="chip" x="185" y="409.5" width="43" height="29" rx="14.5"/><text class="item mid" x="206.5" y="428.7">Zed</text>
+  <rect class="chip" x="234" y="409.5" width="60" height="29" rx="14.5"/><text class="item mid" x="264" y="428.7">Cline</text>
+  <rect class="chip" x="28" y="444.5" width="136" height="29" rx="14.5"/><text class="item mid" x="96" y="463.7">Claude Desktop</text>
+  <rect class="chip" x="170" y="444.5" width="128" height="29" rx="14.5"/><text class="item mid" x="234" y="463.7">Devin Desktop</text>
+  <rect class="card" x="16" y="499" width="368" height="138" rx="8"/>
+  <text class="name" x="30" y="525.5">Web and cloud agents</text>
+  <text class="body" x="30" y="546.5">HTTPS with a key or OAuth 2.1</text>
+  <rect class="chip" x="28" y="557.5" width="94" height="29" rx="14.5"/><text class="item mid" x="75" y="576.7">Claude.ai</text>
+  <rect class="chip" x="128" y="557.5" width="77" height="29" rx="14.5"/><text class="item mid" x="166.5" y="576.7">ChatGPT</text>
+  <rect class="chip" x="211" y="557.5" width="111" height="29" rx="14.5"/><text class="item mid" x="266.5" y="576.7">Codex cloud</text>
+  <rect class="chip" x="28" y="592.5" width="111" height="29" rx="14.5"/><text class="item mid" x="83.5" y="611.7">Devin cloud</text>
+  <rect class="chip" x="145" y="592.5" width="102" height="29" rx="14.5"/><text class="item mid" x="196" y="611.7">Gemini web</text>
+  <rect class="chip" x="253" y="592.5" width="51" height="29" rx="14.5"/><text class="item mid" x="278.5" y="611.7">Grok</text>
+  <rect class="card" x="16" y="647" width="368" height="103" rx="8"/>
+  <text class="name" x="30" y="673.5">Scripts and bots</text>
+  <text class="body" x="30" y="694.5">collar CLI, or HTTP with a key</text>
+  <rect class="chip" x="28" y="705.5" width="77" height="29" rx="14.5"/><text class="item mid" x="66.5" y="724.7">CI jobs</text>
+  <rect class="chip" x="111" y="705.5" width="94" height="29" rx="14.5"/><text class="item mid" x="158" y="724.7">chat bots</text>
+  <rect class="chip" x="211" y="705.5" width="60" height="29" rx="14.5"/><text class="item mid" x="241" y="724.7">shell</text>
+  <rect class="chip" x="277" y="705.5" width="85" height="29" rx="14.5"/><text class="item mid" x="319.5" y="724.7">your app</text>
+  <path class="flow" d="M200 750V783"/>
+  <path class="head" d="M200 789l-4.5 -8h9z"/>
+
+  <!-- Docking Collar -->
+  <rect class="core" x="16" y="790" width="368" height="944" rx="12"/>
+  <text class="column" x="28" y="820">Docking Collar</text>
+  <text class="body" x="28" y="841">One Go binary for Linux and macOS</text>
+  <rect class="card" x="28" y="856" width="344" height="138" rx="8"/>
+  <text class="name" x="42" y="882.5">Four doors</text>
+  <text class="body" x="42" y="903.5">Every way in meets the same policy.</text>
+  <rect class="chip" x="40" y="914.5" width="60" height="29" rx="14.5"/><text class="item mid" x="70" y="933.7">stdio</text>
+  <rect class="chip" x="106" y="914.5" width="102" height="29" rx="14.5"/><text class="item mid" x="157" y="933.7">HTTP + key</text>
+  <rect class="chip" x="40" y="949.5" width="153" height="29" rx="14.5"/><text class="item mid" x="116.5" y="968.7">OAuth 2.1 + PKCE</text>
+  <rect class="chip" x="199" y="949.5" width="102" height="29" rx="14.5"/><text class="item mid" x="250" y="968.7">collar CLI</text>
+  <path class="flow" d="M200 994V1011"/>
+  <path class="head" d="M200 1017l-4.5 -8h9z"/>
+  <rect class="card" x="28" y="1018" width="344" height="82" rx="8"/>
+  <text class="name" x="42" y="1044.5">Many agents at once</text>
+  <text class="body" x="42" y="1065.5">Side by side, each with its own grants.</text>
+  <text class="body" x="42" y="1084.5">Writes to a folder take turns.</text>
+  <path class="flow" d="M200 1100V1117"/>
+  <path class="head" d="M200 1123l-4.5 -8h9z"/>
+  <rect class="card" x="28" y="1124" width="344" height="122" rx="8"/>
+  <text class="name" x="42" y="1150.5">Policy check</text>
+  <text class="body" x="42" y="1171.5">Runs on every call. Writes are off until</text>
+  <text class="body" x="42" y="1190.5">granted, destructive ones by name.</text>
+  <rect class="chip" x="40" y="1201.5" width="51" height="29" rx="14.5"/><text class="item mid" x="65.5" y="1220.7">read</text>
+  <rect class="chip" x="97" y="1201.5" width="60" height="29" rx="14.5"/><text class="item mid" x="127" y="1220.7">write</text>
+  <rect class="chip" x="163" y="1201.5" width="111" height="29" rx="14.5"/><text class="item mid" x="218.5" y="1220.7">destructive</text>
+  <path class="flow" d="M200 1246V1263"/>
+  <path class="head" d="M200 1269l-4.5 -8h9z"/>
+  <rect class="card" x="28" y="1270" width="344" height="82" rx="8"/>
+  <text class="name" x="42" y="1296.5">Credential isolation</text>
+  <text class="body" x="42" y="1317.5">Service tokens stay in env vars or</text>
+  <text class="body" x="42" y="1336.5">private files, out of every result.</text>
+  <rect class="card" x="28" y="1362" width="344" height="82" rx="8"/>
+  <text class="name" x="42" y="1388.5">Audit receipts</text>
+  <text class="body" x="42" y="1409.5">Each file or service write is recorded,</text>
+  <text class="body" x="42" y="1428.5">and refused writes are too.</text>
+  <rect class="card" x="28" y="1454" width="344" height="82" rx="8"/>
+  <text class="name" x="42" y="1480.5">Folder boundary</text>
+  <text class="body" x="42" y="1501.5">Paths stay inside the folders you share.</text>
+  <text class="body" x="42" y="1520.5">Symbolic links are refused.</text>
+  <rect class="card" x="28" y="1546" width="344" height="82" rx="8"/>
+  <text class="name" x="42" y="1572.5">File-transfer links</text>
+  <text class="body" x="42" y="1593.5">Move one large file with a link that</text>
+  <text class="body" x="42" y="1612.5">works once, for a few minutes.</text>
+  <rect class="card" x="28" y="1638" width="344" height="82" rx="8"/>
+  <text class="name" x="42" y="1664.5">Messaging on NATS JetStream</text>
+  <text class="body" x="42" y="1685.5">Inboxes, topics and replay for agents,</text>
+  <text class="body" x="42" y="1704.5">with stable keys for safe retries.</text>
+  <path class="flow" d="M200 1734V1767"/>
+  <path class="head" d="M200 1773l-4.5 -8h9z"/>
+  <text class="verb" x="212" y="1758">only what you grant</text>
+
+  <!-- Your work -->
+  <text class="column" x="16" y="1798">Your work, where it lives</text>
+  <rect class="card" x="16" y="1810" width="368" height="566" rx="8"/>
+  <text class="name" x="30" y="1838">24 starter packs</text>
+  <text class="verb" x="30" y="1871">Read and write</text>
+  <rect class="chip" x="28" y="1881" width="60" height="29" rx="14.5"/><text class="item mid" x="58" y="1900.2">Asana</text>
+  <rect class="chip" x="94" y="1881" width="68" height="29" rx="14.5"/><text class="item mid" x="128" y="1900.2">Linear</text>
+  <rect class="chip" x="168" y="1881" width="51" height="29" rx="14.5"/><text class="item mid" x="193.5" y="1900.2">Jira</text>
+  <rect class="chip" x="225" y="1881" width="68" height="29" rx="14.5"/><text class="item mid" x="259" y="1900.2">Notion</text>
+  <rect class="chip" x="299" y="1881" width="68" height="29" rx="14.5"/><text class="item mid" x="333" y="1900.2">GitHub</text>
+  <rect class="chip" x="28" y="1916" width="68" height="29" rx="14.5"/><text class="item mid" x="62" y="1935.2">GitLab</text>
+  <rect class="chip" x="102" y="1916" width="68" height="29" rx="14.5"/><text class="item mid" x="136" y="1935.2">Sentry</text>
+  <rect class="chip" x="176" y="1916" width="77" height="29" rx="14.5"/><text class="item mid" x="214.5" y="1935.2">Grafana</text>
+  <rect class="chip" x="259" y="1916" width="85" height="29" rx="14.5"/><text class="item mid" x="301.5" y="1935.2">Obsidian</text>
+  <rect class="chip" x="28" y="1951" width="68" height="29" rx="14.5"/><text class="item mid" x="62" y="1970.2">Zotero</text>
+  <rect class="chip" x="102" y="1951" width="34" height="29" rx="14.5"/><text class="item mid" x="119" y="1970.2">X</text>
+  <text class="verb" x="30" y="2010">Read only</text>
+  <rect class="chip" x="28" y="2020" width="85" height="29" rx="14.5"/><text class="item mid" x="70.5" y="2039.2">OpenAlex</text>
+  <rect class="chip" x="119" y="2020" width="85" height="29" rx="14.5"/><text class="item mid" x="161.5" y="2039.2">Crossref</text>
+  <rect class="chip" x="210" y="2020" width="94" height="29" rx="14.5"/><text class="item mid" x="257" y="2039.2">Wikipedia</text>
+  <rect class="chip" x="28" y="2055" width="153" height="29" rx="14.5"/><text class="item mid" x="104.5" y="2074.2">Semantic Scholar</text>
+  <rect class="chip" x="187" y="2055" width="111" height="29" rx="14.5"/><text class="item mid" x="242.5" y="2074.2">Hacker News</text>
+  <rect class="chip" x="28" y="2090" width="85" height="29" rx="14.5"/><text class="item mid" x="70.5" y="2109.2">deps.dev</text>
+  <rect class="chip" x="119" y="2090" width="43" height="29" rx="14.5"/><text class="item mid" x="140.5" y="2109.2">OSV</text>
+  <rect class="chip" x="168" y="2090" width="102" height="29" rx="14.5"/><text class="item mid" x="219" y="2109.2">OpenRouter</text>
+  <rect class="chip" x="276" y="2090" width="85" height="29" rx="14.5"/><text class="item mid" x="318.5" y="2109.2">DeepWiki</text>
+  <rect class="chip" x="28" y="2125" width="85" height="29" rx="14.5"/><text class="item mid" x="70.5" y="2144.2">MS Learn</text>
+  <text class="verb" x="30" y="2184">Ways of working (folders, messages)</text>
+  <rect class="chip" x="28" y="2194" width="162" height="29" rx="14.5"/><text class="item mid" x="109" y="2213.2">Research workflow</text>
+  <rect class="chip" x="196" y="2194" width="102" height="29" rx="14.5"/><text class="item mid" x="247" y="2213.2">Agent team</text>
+  <rect class="chip" x="28" y="2229" width="128" height="29" rx="14.5"/><text class="item mid" x="92" y="2248.2">Shared memory</text>
+  <rect class="chip" x="162" y="2229" width="111" height="29" rx="14.5"/><text class="item mid" x="217.5" y="2248.2">Docs output</text>
+  <rect class="chip" x="28" y="2264" width="170" height="29" rx="14.5"/><text class="item mid" x="113" y="2283.2">Research workspace</text>
+  <text class="verb" x="30" y="2323">Or bring your own</text>
+  <rect class="chip" x="28" y="2333" width="85" height="29" rx="14.5"/><text class="item mid" x="70.5" y="2352.2">JSON API</text>
+  <rect class="chip" x="119" y="2333" width="102" height="29" rx="14.5"/><text class="item mid" x="170" y="2352.2">MCP server</text>
+  <rect class="card" x="16" y="2386" width="368" height="157" rx="8"/>
+  <text class="name" x="30" y="2412.5">Your folders</text>
+  <text class="body" x="30" y="2433.5">Share each one read-only, or grant</text>
+  <text class="body" x="30" y="2452.5">writes to all or part of it.</text>
+  <rect class="chip" x="28" y="2463.5" width="94" height="29" rx="14.5"/><text class="item mid" x="75" y="2482.7">Documents</text>
+  <rect class="chip" x="128" y="2463.5" width="94" height="29" rx="14.5"/><text class="item mid" x="175" y="2482.7">Workspace</text>
+  <rect class="chip" x="228" y="2463.5" width="136" height="29" rx="14.5"/><text class="item mid" x="296" y="2482.7">Obsidian vault</text>
+  <rect class="chip" x="28" y="2498.5" width="102" height="29" rx="14.5"/><text class="item mid" x="79" y="2517.7">any folder</text>
+  <rect class="card" x="16" y="2553" width="368" height="82" rx="8"/>
+  <text class="name" x="30" y="2579.5">JetStream server</text>
+  <text class="body" x="30" y="2600.5">You run it. It keeps messages in one</text>
+  <text class="body" x="30" y="2619.5">stream, on this computer or over TLS.</text>
+
+  <!-- Note -->
+  <text class="body" x="16" y="2660">Local files work on their own. Packs, remote</text>
+  <text class="body" x="16" y="2679">access and messaging are optional settings.</text>
+</svg>
