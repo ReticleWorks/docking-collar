@@ -21,15 +21,21 @@ const EndpointPath = "/connector/mcp"
 
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	actionID := envelope.NewActionID()
-	refuse := func(status int, message string) { refuseHTTP(w, status, "CALL_REFUSED", message, actionID) }
-	if strings.TrimSuffix(r.URL.Path, "/") != EndpointPath {
-		refuse(http.StatusNotFound, "The MCP endpoint is "+EndpointPath+".")
-		return
+	refuse := func(status int, message string) {
+		Refuse(w, status, envelope.New("CALL_REFUSED", envelope.NotDispatched, false, actionID), message)
 	}
 	// A browser page on another site can reach a local listener. The Host and
 	// Origin checks refuse it before the bearer is read.
 	if !s.allowedHost(r.Host) {
 		refuse(http.StatusForbidden, "The Host header is not a loopback address or a name in allowed_hosts.")
+		return
+	}
+	if strings.TrimSuffix(r.URL.Path, "/") != EndpointPath {
+		if _, pattern := s.Routes.Handler(r); pattern != "" {
+			s.Routes.ServeHTTP(w, r)
+			return
+		}
+		refuse(http.StatusNotFound, "The MCP endpoint is "+EndpointPath+".")
 		return
 	}
 	if origins := r.Header.Values("Origin"); len(origins) > 1 || len(origins) == 1 && !s.origins[origins[0]] {
@@ -50,11 +56,11 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	current := s.authenticator(bearer(r), directLoopback(r))
 	principal, err := current()
 	if errors.Is(err, authority.ErrPolicy) {
-		refuseHTTP(w, http.StatusServiceUnavailable, "CALL_RETRY", "The access policy is unavailable. The server log names the cause.", actionID)
+		Refuse(w, http.StatusServiceUnavailable, envelope.New("CALL_RETRY", envelope.NotDispatched, true, actionID), "The access policy is unavailable. The server log names the cause.")
 		return
 	}
 	if err != nil {
-		w.Header().Set("WWW-Authenticate", "Bearer")
+		w.Header().Set("WWW-Authenticate", s.Challenge)
 		refuse(http.StatusUnauthorized, "The bearer is missing, inactive, unknown or not accepted from this network.")
 		return
 	}
@@ -99,11 +105,26 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			refuse(http.StatusBadRequest, "X-Agent-Profile must combine core, files and messaging.")
 			return
 		}
-		ctx, cancel := context.WithTimeout(context.WithValue(r.Context(), profileKey{}, profile), CallTimeout)
+		ctx := context.WithValue(context.WithValue(r.Context(), profileKey{}, profile), baseKey{}, baseURL(r))
+		ctx, cancel := context.WithTimeout(ctx, CallTimeout)
 		defer cancel()
 		result = s.dispatch(WithCompact(ctx, s.wantsCompact(r)), req, principal, current, actionID)
 	}
 	writeOutcome(w, result, !jsonOK)
+}
+
+type baseKey struct{}
+
+// BaseURL is the address the HTTP client of this call used, without a path.
+func BaseURL(ctx context.Context) string { base, _ := ctx.Value(baseKey{}).(string); return base }
+
+// baseURL trusts the Host header, which allowedHost has checked. Any name but
+// loopback leads through a proxy, which speaks HTTPS.
+func baseURL(r *http.Request) string {
+	if authority.IsLoopback(hostName(r.Host)) {
+		return "http://" + r.Host
+	}
+	return "https://" + r.Host
 }
 
 func (s *Server) wantsCompact(r *http.Request) bool {
@@ -182,10 +203,12 @@ func accepts(values []string) (jsonOK, sseOK bool) {
 	return jsonOK, sseOK
 }
 
-func refuseHTTP(w http.ResponseWriter, status int, code, message, actionID string) {
-	problem := envelope.New(code, envelope.NotDispatched, code == "CALL_RETRY", actionID)
+// Refuse answers an HTTP request with a problem instead of a result.
+func Refuse(w http.ResponseWriter, status int, problem envelope.Envelope, message string) {
 	problem.Error.Message = message
-	w.Header().Set(envelope.DispatchedHeader, "false")
+	if problem.Error.Certainty == envelope.NotDispatched {
+		w.Header().Set(envelope.DispatchedHeader, "false")
+	}
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(status)

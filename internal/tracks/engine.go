@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -51,7 +52,9 @@ var errAbandoned = errors.New("the file operation has not returned")
 
 const (
 	ioTimeout = 10 * time.Second
-	ioSlots   = 16
+	// lockWait is shorter, so a busy folder is reported before the call times out.
+	lockWait = 5 * time.Second
+	ioSlots  = 16
 )
 
 // verb describes one file operation and its fs_ alias, which takes the folder
@@ -83,9 +86,12 @@ type Target struct {
 	Path string
 }
 
-// Ledger keeps the receipt of the write in ctx. Prepare runs before any effect
-// and Finish after it. Abandon records that nothing changed.
+// Ledger keeps the receipt of the write in ctx. Lock waits until ctx ends to
+// become the only writer below root, in this process and all others. Prepare
+// runs before any effect and Finish after it. Abandon records that nothing
+// changed.
 type Ledger interface {
+	Lock(ctx context.Context, root string) (io.Closer, error)
 	Prepare(ctx context.Context) error
 	Finish(ctx context.Context, done bool) error
 	Abandon(ctx context.Context) error
@@ -100,11 +106,10 @@ type EngineConfig struct {
 }
 
 type Engine struct {
-	cfg     EngineConfig
-	tracks  map[string]TrackConfig
-	routes  map[string]Route
-	slots   chan struct{}
-	writers map[string]chan struct{}
+	cfg    EngineConfig
+	tracks map[string]TrackConfig
+	routes map[string]Route
+	slots  chan struct{}
 }
 
 func NewEngine(cfg EngineConfig, configs []TrackConfig) (*Engine, error) {
@@ -114,9 +119,8 @@ func NewEngine(cfg EngineConfig, configs []TrackConfig) (*Engine, error) {
 	}
 	cfg.ViewerURL = strings.TrimRight(cfg.ViewerURL, "/")
 	e := &Engine{cfg: cfg, tracks: selected, routes: map[string]Route{},
-		slots: make(chan struct{}, ioSlots), writers: map[string]chan struct{}{}}
+		slots: make(chan struct{}, ioSlots)}
 	for name, track := range selected {
-		e.writers[filepath.Clean(track.Root)] = make(chan struct{}, 1)
 		for action, v := range verbs {
 			if !track.ReadOnly || !v.write {
 				e.routes[name+"_"+action] = Route{name, action, v.write}
@@ -150,7 +154,7 @@ func (e *Engine) Call(ctx context.Context, name string, raw json.RawMessage) (an
 	alias := e.routes[name].Track == ""
 	_, route, ok := e.Resolve(name, raw)
 	if !ok {
-		return nil, Problem("track must be one of: " + strings.Join(slices.Sorted(maps.Keys(e.tracks)), ", ") + ", and allow this operation.")
+		return nil, e.unknownTrack()
 	}
 	if alias {
 		var fields map[string]json.RawMessage
@@ -160,10 +164,27 @@ func (e *Engine) Call(ctx context.Context, name string, raw json.RawMessage) (an
 		delete(fields, "track")
 		raw, _ = json.Marshal(fields)
 	}
+	return e.run(ctx, ioTimeout, route, func(ctx context.Context, op *operation) (any, error) {
+		if route.Write {
+			return op.write(ctx, raw)
+		}
+		return op.read(ctx, raw)
+	})
+}
+
+func (e *Engine) unknownTrack() error {
+	return Problem("track must be one of: " + strings.Join(slices.Sorted(maps.Keys(e.tracks)), ", ") + ", and allow this operation.")
+}
+
+// run opens the folder of an admitted route for work. Writes to one folder run
+// one at a time, across all processes. Before a write holds the lock it has
+// changed nothing, and once ctx has ended it starts no effect.
+func (e *Engine) run(ctx context.Context, timeout time.Duration, route Route, work func(context.Context, *operation) (any, error)) (any, error) {
 	if err := e.cfg.Authorize(ctx, Target{Route: route}); err != nil {
 		return nil, err
 	}
-	value, err := runIO(ctx, e.slots, func(ctx context.Context) (any, error) {
+	var locked atomic.Bool
+	value, err := runIO(ctx, timeout, e.slots, func(ctx context.Context) (any, error) {
 		jail, err := openJail(e.tracks[route.Track].Root)
 		if err != nil {
 			return nil, err
@@ -171,18 +192,19 @@ func (e *Engine) Call(ctx context.Context, name string, raw json.RawMessage) (an
 		defer jail.Close()
 		op := &operation{engine: e, route: route, track: e.tracks[route.Track], jail: jail}
 		if !route.Write {
-			return op.read(ctx, raw)
+			return work(ctx, op)
 		}
-		writer := e.writers[filepath.Clean(op.track.Root)]
-		select {
-		case writer <- struct{}{}:
-			defer func() { <-writer }()
-			return op.write(ctx, raw)
-		case <-ctx.Done():
-			return nil, ctx.Err()
+		wait, cancel := context.WithTimeout(ctx, lockWait)
+		defer cancel()
+		lock, err := e.cfg.Ledger.Lock(wait, filepath.Clean(op.track.Root))
+		if err != nil {
+			return nil, err
 		}
+		defer lock.Close()
+		locked.Store(true)
+		return work(ctx, op)
 	})
-	if route.Write && errors.Is(err, errAbandoned) {
+	if locked.Load() && errors.Is(err, errAbandoned) {
 		return nil, errors.Join(ErrUnknown, err)
 	}
 	return value, explain(err)
@@ -297,8 +319,8 @@ func decode(raw json.RawMessage, dst any, required ...string) error {
 // runIO bounds the wait and the number of file operations in flight. A call on
 // a stalled network mount can outlive its request; it keeps its slot until the
 // operating system returns.
-func runIO(ctx context.Context, slots chan struct{}, work func(context.Context) (any, error)) (any, error) {
-	ctx, cancel := context.WithTimeout(ctx, ioTimeout)
+func runIO(ctx context.Context, timeout time.Duration, slots chan struct{}, work func(context.Context) (any, error)) (any, error) {
+	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	select {
 	case slots <- struct{}{}:

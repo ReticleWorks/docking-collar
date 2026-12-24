@@ -35,6 +35,10 @@ func invalid(id string, err error) mcp.NativeResult {
 	return refused(id, "Invalid arguments: "+err.Error()+". Check the tool input schema.")
 }
 
+func busy(id string) mcp.NativeResult {
+	return problem(id, "CALL_RETRY", envelope.NotDispatched, true, "Another write holds the folder or the receipt store. Nothing changed. Try again.")
+}
+
 func unknown(id string) mcp.NativeResult {
 	return problem(id, "OUTCOME_UNKNOWN", envelope.Unknown, false,
 		"The write may have taken effect. Read its receipt with connector_action_receipts and check the target before you retry.")
@@ -117,7 +121,7 @@ func (w *write) finish(ctx context.Context, state audit.Outcome) error {
 // hashes the arguments as they came, because they may be invalid too.
 func (a *application) denied(call mcp.NativeCall, journal *audit.Local, tool string) {
 	receipt := audit.Receipt{ID: call.ActionID, Actor: call.Principal.Identity, Tool: tool, Digest: digest(tool, string(call.Arguments))}
-	if err := journal.Deny(receipt); err != nil {
+	if err := journal.Record(receipt, audit.Refused); err != nil {
 		a.unsaved(receipt, err) // the refusal stands
 	}
 }
@@ -137,12 +141,12 @@ func (w *write) settle(ctx context.Context, call mcp.NativeCall) (mcp.NativeResu
 		}
 		switch {
 		case errors.Is(w.failure, audit.ErrBusy):
-			return refused(id, "Another collar process owns the receipt store, so this one cannot write. Send the call to that server with --http."), true
+			return busy(id), true
 		case errors.Is(w.failure, audit.ErrFull):
 			return refused(id, "The receipt store is full. Set audit_dir to a new folder, or move the old receipts away while no server runs."), true
 		}
 		w.app.unsaved(w.receipt, w.failure)
-		return refused(id, "No receipt could be saved, so the write was not started. The receipt store needs attention."), true
+		return refused(id, "No receipt could be saved, so nothing was started. The receipt store needs attention."), true
 	}
 	stored, found, err := w.journal.Query(context.WithoutCancel(ctx), w.receipt.Actor, id)
 	if !w.started && w.failure == nil {

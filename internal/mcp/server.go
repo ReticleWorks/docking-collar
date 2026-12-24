@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/http"
 	"reflect"
 	"regexp"
 	"strings"
@@ -52,6 +53,13 @@ type Server struct {
 	CallerFacts func() map[string]any
 	// CompactByDefault groups tools for HTTP requests that do not choose.
 	CompactByDefault bool
+	// Routes holds the HTTP paths beside the MCP endpoint. The Host header is
+	// checked before they run.
+	Routes *http.ServeMux
+	// Issued names the agent of a bearer that the OAuth login issued.
+	Issued func(token string) (agent string, ok bool)
+	// Challenge is the WWW-Authenticate header of a request without a valid bearer.
+	Challenge string
 
 	logMu    sync.Mutex
 	log      io.Writer
@@ -60,7 +68,8 @@ type Server struct {
 
 func New(options Options) *Server {
 	s := &Server{policy: options.Policy, hosts: map[string]bool{}, origins: map[string]bool{},
-		tools: map[string]NativeTool{}, log: options.Log}
+		tools: map[string]NativeTool{}, log: options.Log, Routes: http.NewServeMux(), Challenge: "Bearer",
+		Issued: func(string) (string, bool) { return "", false }}
 	for _, host := range options.Hosts {
 		s.hosts[strings.ToLower(host)] = true
 	}
@@ -88,6 +97,9 @@ func (s *Server) authenticator(token string, loopback bool) authenticate {
 		if err != nil {
 			s.reportPolicy(err)
 			return authority.Principal{}, err
+		}
+		if agent, ok := s.Issued(token); ok {
+			return policy.ActivePrincipal(agent, "oauth")
 		}
 		return policy.Authenticate(token, loopback)
 	}

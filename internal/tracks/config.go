@@ -45,6 +45,19 @@ func validateTracks(configs []TrackConfig) (map[string]TrackConfig, error) {
 		}
 		byName[cfg.Name] = cfg
 	}
+	// Each root has its own write lock, so a file may lie below only one of them.
+	for _, a := range configs {
+		for _, b := range configs {
+			if a.Name == b.Name || a.ReadOnly || b.ReadOnly {
+				continue
+			}
+			if held, err := inside(a.Root, b.Root); err != nil {
+				return nil, fmt.Errorf("folder %q: %w", a.Name, err)
+			} else if held {
+				return nil, fmt.Errorf("the folders %q and %q overlap and agents can write to both; make one read_only, or keep one and use path_prefixes in the policy", a.Name, b.Name)
+			}
+		}
+	}
 	return byName, nil
 }
 

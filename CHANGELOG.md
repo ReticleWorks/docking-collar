@@ -3,6 +3,32 @@
 This project uses [semantic versioning](https://semver.org/). Until 1.0, a minor
 version can change the configuration.
 
+## 0.2.0
+
+### Added
+
+- Several `collar` processes can share one configuration. Servers, stdio clients and local
+  commands can all write at the same time.
+- `file_transfer_download` and `file_transfer_upload` give an agent a short-lived,
+  single-use link for one file, so large files need no base64. Every transfer leaves a
+  receipt. The `transfers` settings limit them.
+- An optional OAuth 2.1 login with PKCE for web clients that cannot send a key, such as
+  ChatGPT. It is off by default. The `oauth` settings enable it.
+
+### Changed
+
+- A local `collar call` can write while a server runs.
+- `expected_sha256` also holds between processes that share an `audit_dir`.
+- A request with a wrong `Host` header gets status 403 for every path.
+- Two folders that agents can write to may not overlap. The server refuses to start.
+
+### Upgrading
+
+- Stop every 0.1.0 process before you start 0.2.0. The old version holds the receipt store
+  for as long as it runs.
+- A server over HTTP offers the transfer tools to every agent that has the folder grant. See
+  [how to turn them off](docs/transfers.md#settings).
+
 ## 0.1.0
 
 The first tagged release.

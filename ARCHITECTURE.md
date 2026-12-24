@@ -14,7 +14,8 @@ Take an agent that calls `workspace_write_file`.
    headers, so a web page in your browser cannot reach it.
 2. **Identity** ([internal/authority](internal/authority)). The bearer's SHA-256
    must match an active key, which names an agent. Over stdio the bearer comes from
-   the local configuration.
+   the local configuration. If `oauth` is enabled, a token from an approved
+   [login](docs/remote-clients.md#log-in-with-oauth) names one too.
 3. **Grants.** The policy file is checked on every call. A tool without a grant is
    not listed and cannot be called.
 4. **Handler.** For a file ([internal/tracks](internal/tracks)), the path is opened
@@ -46,11 +47,19 @@ with the same `operation_id`, it gets the first receipt back and nothing runs ag
 
 A receipt holds the agent, the tool, a hash of the arguments, the state and the
 time. It never holds the arguments. `receipts.jsonl` takes 10,000 writes, and then
-further writes are refused until you start a new `audit_dir`. Refused writes go to
-`denials.jsonl`, which rotates at 2 MiB, so refusals can never fill the first file.
+further writes are refused until you start a new `audit_dir`. Refused writes and
+finished downloads go to `denials.jsonl`, which rotates at 2 MiB, so they can never fill the
+first file. Their oldest receipts are lost over time.
 
-One process owns an `audit_dir` at a time. `collar` commands that only read can run
-beside it. Message tools have no receipts; a `request_key` does that job.
+Several processes can share an `audit_dir`. Each append takes a file lock and first reads
+what the others added, so records never mix and an `operation_id` runs once across all of
+them. A second lock, one for each folder, lets one write at a time change its files. A
+write that waits for it longer than 5 seconds gets `CALL_RETRY`, and nothing has changed. The
+`.lock` files in `audit_dir` are empty and can stay. New content always goes to a temporary
+file first, which then replaces the old one in a single step.
+
+A [file transfer](docs/transfers.md) leaves a receipt in both directions. Message tools have
+none; a `request_key` does that job.
 
 ## What is trusted
 
@@ -62,6 +71,8 @@ as its agent.
 Agents, tool arguments, file contents and service replies are not trusted. In
 particular:
 
+- A transfer link and an OAuth token are random 256-bit values. The server keeps only
+  their hashes, in memory, and checks the policy again whenever one is used.
 - An argument can fill a declared field of a request. It cannot choose the server,
   the method or the path.
 - A service request goes only to the declared origin. Redirects are not followed.

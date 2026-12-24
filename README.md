@@ -125,24 +125,25 @@ Restart the client. Claude Code asks you to approve a new project server. Then t
 Any other client that runs a local MCP server works too. Its command is
 `collar serve --stdio --config /path/to/my-collar/collar.json`.
 
-**Several agents at once.** A stdio client owns the receipt store while it runs.
-To share one server, start it over HTTP and connect each client with its own key
-in `COLLAR_BEARER`:
+**Several agents at once.** Stdio clients can run side by side. To share one server
+instead, start it over HTTP and connect each client with its own key in
+`COLLAR_BEARER`. Each key gets only the grants of its own agent:
 
 ```sh
 collar serve --http 127.0.0.1:8787
 collar configure --client claude --http http://127.0.0.1:8787 --file /path/to/project/.mcp.json --apply
 ```
 
-**Agents on the web.** Claude.ai, cloud agents and clients on other computers can
-connect through an HTTPS proxy or a tunnel. See
-[remote clients](docs/remote-clients.md).
+**Agents on the web.** Claude.ai, ChatGPT, cloud agents and clients on other
+computers can connect through an HTTPS proxy or a tunnel, with a key or with an OAuth
+login that you approve. See [remote clients](docs/remote-clients.md).
 
 ## What an agent gets
 
 | Tools | From | Examples |
 | --- | --- | --- |
 | Files | each folder in `tracks` | `documents_read`, `workspace_search`, `workspace_edit_file` |
+| Large files | each folder, over HTTP | `file_transfer_download`, `file_transfer_upload` |
 | HTTP services | each catalog in `http_services` | `github_get_repository` |
 | MCP services | each server in `mcp_services` | `svc_NAME_TOOL` |
 | Messages | `messaging` | `agent_message_send`, `agent_message_wait` |
@@ -167,7 +168,8 @@ what services return.
 - [Configuration](docs/configuration.md): every field of `collar.json`
 - [Policy](docs/policy.md): agents, keys and grants
 - [Catalogs](docs/catalogs.md): HTTP and MCP services, credentials and writes
-- [Remote clients](docs/remote-clients.md): web and cloud agents over HTTPS
+- [Remote clients](docs/remote-clients.md): web and cloud agents over HTTPS, and the OAuth login
+- [File transfers](docs/transfers.md): large files through single-use links
 - [Messaging](docs/messaging.md): requests and notices between agents
 - [Command line](docs/cli.md): every command and option
 - [Architecture](ARCHITECTURE.md): how a call is checked, and what is trusted

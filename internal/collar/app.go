@@ -31,10 +31,11 @@ type application struct {
 	openLog  func(string) (*audit.Local, error)
 	journals map[string]*audit.Local
 	services []string
+	files    *tracks.Engine
 	cleanup  []func()
 }
 
-// open builds the server. openLog decides whether it owns the receipt stores.
+// open builds the server. openLog decides whether it can write receipts.
 func open(ctx context.Context, config Config, openLog func(string) (*audit.Local, error), log io.Writer) (*application, error) {
 	app := &application{config: config, policy: authority.NewStore(config.Policy), redact: redact.New(config.RedactURLs),
 		log: log, openLog: openLog, journals: map[string]*audit.Local{}}
@@ -68,7 +69,7 @@ func (a *application) separate() error {
 	if err := tracks.ValidateAuditDirectory(a.config.AuditDir, folders); err != nil {
 		return err
 	}
-	private := append([]string{a.config.file, a.config.Policy, a.config.BearerFile, secretFile(a.config.Messaging.PasswordRef)}, a.config.HTTPServices...)
+	private := append([]string{a.config.file, a.config.Policy, a.config.BearerFile, secretFile(a.config.Messaging.PasswordRef), secretFile(a.config.OAuth.ApprovalSecretRef)}, a.config.HTTPServices...)
 	for _, service := range a.config.MCPServices {
 		private = append(private, secretFile(service.TokenRef))
 	}
@@ -94,9 +95,6 @@ func (a *application) journal(directory string) (*audit.Local, error) {
 		return journal, nil
 	}
 	journal, err := a.openLog(directory)
-	if errors.Is(err, audit.ErrBusy) {
-		return nil, fmt.Errorf("%w. Share that server over --http, or give this one its own audit_dir", err)
-	}
 	if err != nil {
 		return nil, err
 	}
@@ -152,6 +150,11 @@ func (a *application) warnings() []string {
 		}
 		if row.Messages && a.config.Messaging.URL == "" {
 			out = append(out, fmt.Sprintf("the policy gives agent %q messages, but collar.json has no messaging.nats_url", name))
+		}
+	}
+	for _, agent := range a.config.OAuth.Agents {
+		if _, ok := policy.Rows[agent]; !ok {
+			out = append(out, fmt.Sprintf("oauth.agents names the agent %q, which the policy does not have", agent))
 		}
 	}
 	slices.Sort(out)

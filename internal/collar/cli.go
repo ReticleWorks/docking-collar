@@ -106,21 +106,21 @@ func Run(ctx context.Context, args []string, in io.Reader, out, stderr io.Writer
 		if *stdio {
 			return serveStdio(mcp.WithCompact(ctx, *compact), app, *tokenFile, in, out, stderr)
 		}
+		if err := app.registerTransfers(); err != nil {
+			return err
+		}
+		if config.OAuth.Enabled {
+			if err := app.registerOAuth(ctx); err != nil {
+				return err
+			}
+		}
 		return serveHTTP(ctx, app, *address, *remote || config.AllowRemote, stderr)
 	}
-	// Only a call can write, or create the message stream. When a server holds
-	// the receipt store, a call can still read, and so can every other command.
-	openLog := audit.InspectLocal
+	// Only a call can write, or create the message stream.
+	openLog := audit.OpenLocal
 	if name != "call" {
+		openLog = audit.InspectLocal
 		config.Messaging.Provision = false
-	} else {
-		openLog = func(directory string) (*audit.Local, error) {
-			journal, err := audit.OpenLocal(directory)
-			if errors.Is(err, audit.ErrBusy) {
-				return audit.InspectLocal(directory)
-			}
-			return journal, err
-		}
 	}
 	client, err := newClient(ctx, config, openLog, *address, *tokenFile, *compact && name != "functions", stderr)
 	if err != nil {
@@ -207,8 +207,8 @@ func listenAddress(app *application, address string, remote bool) (string, error
 	if err != nil {
 		return "", err
 	}
-	if !policy.HasPublicKey() {
-		return "", errors.New("a remote listener needs a bearer that is valid remotely: give a key in the policy \"network\": \"public\"")
+	if !policy.HasPublicKey() && !app.config.OAuth.Enabled {
+		return "", errors.New("a remote listener needs a bearer that is valid remotely: give a key in the policy \"network\": \"public\", or enable oauth")
 	}
 	return address, nil
 }
@@ -264,7 +264,11 @@ func (a *application) summary(out io.Writer) {
 	if a.config.Messaging.URL != "" {
 		messaging = a.config.Messaging.URL
 	}
-	fmt.Fprintf(out, "collar %s: folders %s; services %s; messaging %s\n", version.Version, list(folders), list(a.services), messaging)
+	oauth := "off"
+	if a.config.OAuth.Enabled {
+		oauth = "for " + list(a.config.OAuth.Agents)
+	}
+	fmt.Fprintf(out, "collar %s: folders %s; services %s; messaging %s; oauth %s\n", version.Version, list(folders), list(a.services), messaging, oauth)
 	for _, warning := range a.warnings() {
 		fmt.Fprintln(out, "collar: warning:", warning)
 	}

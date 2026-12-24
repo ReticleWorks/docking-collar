@@ -3,6 +3,7 @@ package collar
 
 import (
 	"bytes"
+	"cmp"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
@@ -14,6 +15,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 
@@ -44,6 +46,8 @@ type Config struct {
 	HTTPServices []string     `json:"http_services"`
 	MCPServices  []MCPService `json:"mcp_services"`
 	Messaging    Messaging    `json:"messaging,omitzero"`
+	Transfers    Transfers    `json:"transfers,omitzero"`
+	OAuth        OAuth        `json:"oauth,omitzero"`
 
 	file string
 }
@@ -59,6 +63,23 @@ type Messaging struct {
 	User        string `json:"user,omitempty"`
 	PasswordRef string `json:"password_ref,omitempty"`
 	Provision   bool   `json:"provision,omitempty"`
+}
+
+// Transfers limits the links of the file transfer tools.
+type Transfers struct {
+	BaseURL    string `json:"base_url,omitempty"`
+	MaxSeconds int    `json:"max_seconds,omitempty"`
+	MaxBytes   int64  `json:"max_bytes,omitempty"`
+}
+
+// OAuth lets web clients that cannot send a bearer of their own log in.
+type OAuth struct {
+	Enabled           bool     `json:"enabled"`
+	Issuer            string   `json:"issuer"`
+	ApprovalSecretRef string   `json:"approval_secret_ref"`
+	Agents            []string `json:"agents"`
+	RedirectURIs      []string `json:"redirect_uris"`
+	TokenSeconds      int      `json:"token_seconds,omitempty"`
 }
 
 type MCPService struct {
@@ -130,6 +151,9 @@ func loadConfig(file string) (Config, error) {
 	for i := range config.HTTPServices {
 		resolve(&config.HTTPServices[i])
 	}
+	config.Transfers.MaxSeconds = cmp.Or(config.Transfers.MaxSeconds, defaultTransferSeconds)
+	config.Transfers.MaxBytes = cmp.Or(config.Transfers.MaxBytes, defaultTransferBytes)
+	config.OAuth.TokenSeconds = cmp.Or(config.OAuth.TokenSeconds, defaultTokenSeconds)
 	return config, nil
 }
 
@@ -175,7 +199,53 @@ func (c Config) validate() error {
 			return errors.New("viewer_url must be an http or https URL")
 		}
 	}
+	if base := c.Transfers.BaseURL; base != "" && !secureURL(base, true) {
+		return fmt.Errorf("transfers.base_url %q must be exactly https://HOST or https://HOST:PORT", base)
+	}
+	if c.Transfers.MaxSeconds < 0 || c.Transfers.MaxSeconds > 86400 {
+		return errors.New("transfers.max_seconds must be 1 to 86400")
+	}
+	if c.Transfers.MaxBytes < 0 || c.Transfers.MaxBytes > maxTransferBytes {
+		return fmt.Errorf("transfers.max_bytes must be 1 to %d", maxTransferBytes)
+	}
+	if c.OAuth.Enabled {
+		return c.OAuth.validate(c.Hosts)
+	}
 	return nil
+}
+
+func (o OAuth) validate(hosts []string) error {
+	if !secureURL(o.Issuer, true) {
+		return fmt.Errorf("oauth.issuer %q must be exactly https://HOST or https://HOST:PORT", o.Issuer)
+	}
+	issuer, _ := url.Parse(o.Issuer)
+	if host := issuer.Hostname(); !authority.IsLoopback(host) && !slices.ContainsFunc(hosts, func(allowed string) bool { return strings.EqualFold(allowed, host) }) {
+		return fmt.Errorf("oauth.issuer needs %q in allowed_hosts", host)
+	}
+	if o.ApprovalSecretRef == "" || len(o.Agents) == 0 {
+		return errors.New("oauth needs approval_secret_ref and agents")
+	}
+	if len(o.RedirectURIs) == 0 || len(o.RedirectURIs) > maxRedirects {
+		return fmt.Errorf("oauth.redirect_uris needs 1 to %d entries", maxRedirects)
+	}
+	for _, uri := range o.RedirectURIs {
+		if !secureURL(uri, false) {
+			return fmt.Errorf("oauth.redirect_uris entry %q must be a full https URL without a wildcard or a fragment", uri)
+		}
+	}
+	if o.TokenSeconds < 0 || o.TokenSeconds > maxTokenSeconds {
+		return fmt.Errorf("oauth.token_seconds must be 1 to %d", maxTokenSeconds)
+	}
+	return nil
+}
+
+// secureURL accepts an https URL, or an http one on this computer. An origin
+// has no path and no trailing slash.
+func secureURL(raw string, origin bool) bool {
+	u, err := url.Parse(raw)
+	return err == nil && u.Hostname() != "" && u.User == nil && !strings.ContainsAny(raw, "*#") &&
+		(u.Scheme == "https" || u.Scheme == "http" && authority.IsLoopback(u.Hostname())) &&
+		(!origin || raw == u.Scheme+"://"+u.Host)
 }
 
 func readConfigFile(path string, limit int64) ([]byte, error) {

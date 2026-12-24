@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"os"
@@ -142,20 +143,29 @@ func (r result) field(path string) any {
 
 func (r result) string(path string) string { s, _ := r.field(path).(string); return s }
 
-// call runs one tool as the writer, or as the agent that options choose.
-func (f fixture) call(t *testing.T, tool string, args any, options ...string) result {
-	t.Helper()
+// try runs one tool as the writer, or as the agent that options choose. It can
+// run on any goroutine.
+func (f fixture) try(t *testing.T, tool string, args any, options ...string) (result, error) {
+	var r result
 	raw, err := json.Marshal(args)
 	if err != nil {
-		t.Fatal(err)
+		return r, err
 	}
 	out, err := run(t, append(append([]string{"call", "--config", f.config}, options...), tool, string(raw))...)
-	var r result
 	if json.Unmarshal([]byte(out), &r) != nil || len(r.Content) == 0 {
-		t.Fatalf("%s returned no tool result: %v\n%s", tool, err, out)
+		return r, fmt.Errorf("%s returned no tool result: %w\n%s", tool, err, out)
 	}
 	if r.IsError != (err != nil) {
-		t.Fatalf("%s: isError %v does not match the exit status %v", tool, r.IsError, err)
+		return r, fmt.Errorf("%s: isError %v does not match the exit status %w", tool, r.IsError, err)
+	}
+	return r, nil
+}
+
+func (f fixture) call(t *testing.T, tool string, args any, options ...string) result {
+	t.Helper()
+	r, err := f.try(t, tool, args, options...)
+	if err != nil {
+		t.Fatal(err)
 	}
 	return r
 }
@@ -262,6 +272,9 @@ type answer struct {
 	body   string
 }
 
+// direct shows a redirect instead of following it.
+var direct = &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+
 // request sends one raw HTTP request. An empty header value removes the header.
 func request(t *testing.T, method, url, body string, headers map[string]string) answer {
 	t.Helper()
@@ -278,7 +291,7 @@ func request(t *testing.T, method, url, body string, headers map[string]string) 
 			req.Header.Set(name, value)
 		}
 	}
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := direct.Do(req)
 	if err != nil {
 		t.Fatal(err)
 	}

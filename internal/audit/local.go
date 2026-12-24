@@ -17,7 +17,7 @@ import (
 )
 
 var (
-	ErrBusy        = errors.New("another collar process is using this receipt store")
+	ErrBusy        = errors.New("another collar process holds the receipt store")
 	ErrFull        = errors.New("the receipt store is full")
 	ErrUnavailable = errors.New("local receipt store unavailable")
 )
@@ -52,33 +52,33 @@ const (
 	receiptLog   = "receipts.jsonl"
 	denialLog    = "denials.jsonl"
 	denialLogOld = "denials.old.jsonl"
-	// Denials live in their own rotating log, so a refused caller can never use
-	// up the receipts that later writes need.
+	// Refused writes and downloads change nothing. They live in their own
+	// rotating log, so they can never use up the receipts that writes need.
 	denialLogLimit = 2 << 20
+
+	// lockWait bounds the wait for another process, which holds the lock only
+	// while it appends one record.
+	lockWait = 5 * time.Second
 )
 
-// Local keeps a single append-only receipt log under an exclusive process lock.
-// If an effect reserved a receipt without finishing it, reopening the log
-// preserves the reservation and reports its outcome as unknown.
+// Local is an append-only receipt log that several processes can share. Each
+// append holds a file lock and first reads what the others added. A reservation
+// that was never finished stays in the log, and its outcome is unknown.
 type Local struct {
 	mu       sync.Mutex
 	root     *os.Root
 	file     *os.File
-	denials  *os.File
+	read     int64 // the part of file that receipts holds
 	receipts map[string]Receipt
-	refused  map[string]Receipt
 	failed   bool
-	// inspect marks a view opened without the lock. It answers queries and
-	// refuses every write.
+	// inspect marks a view that creates nothing and refuses every write.
 	inspect bool
 }
 
-// OpenLocal takes the exclusive lock and returns ErrBusy while another process
-// holds it.
+// OpenLocal opens the receipts to read and write, and creates a missing log.
 func OpenLocal(directory string) (*Local, error) { return openLocal(directory, false) }
 
-// InspectLocal reads the receipts without the lock, so a check can run beside a
-// serving process.
+// InspectLocal opens the receipts to read only.
 func InspectLocal(directory string) (*Local, error) { return openLocal(directory, true) }
 
 func openLocal(directory string, inspect bool) (*Local, error) {
@@ -86,12 +86,9 @@ func openLocal(directory string, inspect bool) (*Local, error) {
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrUnavailable, err)
 	}
-	local := &Local{root: root, receipts: map[string]Receipt{}, refused: map[string]Receipt{}, inspect: inspect}
+	local := &Local{root: root, receipts: map[string]Receipt{}, inspect: inspect}
 	if err := local.open(); err != nil {
 		_ = local.Close()
-		if errors.Is(err, ErrBusy) {
-			return nil, fmt.Errorf("%w (%s)", ErrBusy, directory)
-		}
 		return nil, fmt.Errorf("%w: %s: %w", ErrUnavailable, directory, err)
 	}
 	return local, nil
@@ -104,27 +101,23 @@ func (s *Local) open() error {
 		if errors.Is(err, os.ErrNotExist) {
 			return nil // nothing has been written yet
 		}
-	} else {
-		s.file, err = s.openLog(receiptLog, os.O_RDWR|os.O_CREATE|os.O_APPEND)
+		if err == nil {
+			_, err = s.refresh()
+		}
+		return err
 	}
+	if s.file, err = s.openLog(receiptLog, os.O_RDWR|os.O_CREATE|os.O_APPEND); err != nil {
+		return err
+	}
+	folder, err := s.root.Open(".")
 	if err != nil {
 		return err
 	}
-	if !s.inspect {
-		if err := s.lock(); err != nil {
-			return err
-		}
-	}
-	if err := s.load(); err != nil {
+	defer folder.Close()
+	if err := folder.Sync(); err != nil {
 		return err
 	}
-	for _, name := range []string{denialLogOld, denialLog} {
-		s.loadDenials(name)
-	}
-	if !s.inspect {
-		s.denials, err = s.openLog(denialLog, os.O_WRONLY|os.O_CREATE|os.O_APPEND)
-	}
-	return err
+	return s.exclusive(context.Background(), func() error { return nil })
 }
 
 func (s *Local) openLog(name string, flags int) (*os.File, error) {
@@ -144,65 +137,110 @@ func (s *Local) openLog(name string, flags int) (*os.File, error) {
 	return file, nil
 }
 
-func (s *Local) lock() error {
-	if err := syscall.Flock(int(s.file.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
-		if errors.Is(err, syscall.EWOULDBLOCK) {
-			return ErrBusy
+// flock waits for the lock on file until ctx ends. Closing file releases it.
+func flock(ctx context.Context, file *os.File) error {
+	for {
+		err := syscall.Flock(int(file.Fd()), syscall.LOCK_EX|syscall.LOCK_NB)
+		if !errors.Is(err, syscall.EWOULDBLOCK) && !errors.Is(err, syscall.EINTR) {
+			return err
 		}
-		return err
+		select {
+		case <-ctx.Done():
+			return ErrBusy
+		case <-time.After(2 * time.Millisecond):
+		}
 	}
-	folder, err := s.root.Open(".")
-	if err != nil {
-		return err
-	}
-	defer folder.Close()
-	return folder.Sync()
 }
 
-func (s *Local) load() error {
-	raw, err := io.ReadAll(io.LimitReader(s.file, localLogLimit))
+// Lock makes the caller the only holder of name among all processes that share
+// the store. Closing the result releases it.
+func (s *Local) Lock(ctx context.Context, name string) (io.Closer, error) {
+	file, err := s.openLog(name+".lock", os.O_RDWR|os.O_CREATE)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrUnavailable, err)
+	}
+	if err := flock(ctx, file); err != nil {
+		_ = file.Close()
+		return nil, err
+	}
+	return file, nil
+}
+
+// exclusive runs change as the only writer among all processes, with every
+// earlier receipt loaded. No write may follow a partial record.
+func (s *Local) exclusive(ctx context.Context, change func() error) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.inspect || s.file == nil || s.failed {
+		return ErrUnavailable
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(ctx, lockWait)
+	defer cancel()
+	if err := flock(ctx, s.file); err != nil {
+		return err
+	}
+	defer syscall.Flock(int(s.file.Fd()), syscall.LOCK_UN)
+	complete, err := s.refresh()
 	if err != nil {
 		return err
 	}
-	// A partial last append is never silently accepted. No writes may follow
-	// an uncertain record, including after a process restart. A lock-free view
-	// can meet the serving process in the middle of an append and skips it.
-	complete := bytes.LastIndexByte(raw, '\n') + 1
-	if complete != len(raw) && !s.inspect {
+	if !complete {
 		return errors.New(receiptLog + " ends in a partial record")
 	}
-	scanner := bufio.NewScanner(bytes.NewReader(raw[:complete]))
-	for line := 1; scanner.Scan(); line++ {
-		var event Receipt
-		invalid := fmt.Errorf("%s line %d is not a valid receipt", receiptLog, line)
-		if json.Unmarshal(scanner.Bytes(), &event) != nil || !validReceipt(event) {
-			return invalid
-		}
-		previous, found := s.receipts[event.ID]
-		if event.State == pending && (found || len(s.receipts) >= localReceiptLimit) || event.State != pending &&
-			(!found || previous.State != pending || !sameIntent(previous, event)) {
-			return invalid
-		}
-		s.receipts[event.ID] = event
-	}
-	return scanner.Err()
+	return change()
 }
 
-// loadDenials restores the denials that queries can still find. The log holds
-// no pending effect, so an unreadable line is skipped.
-func (s *Local) loadDenials(name string) {
-	file, err := s.openLog(name, os.O_RDONLY)
+// refresh loads the records that were added since the last call. It reports
+// false when the log ends in a partial record. A reader without the lock can
+// meet one while another process appends.
+func (s *Local) refresh() (complete bool, err error) {
+	raw, err := io.ReadAll(io.NewSectionReader(s.file, s.read, localLogLimit-s.read))
 	if err != nil {
-		return
+		return false, err
 	}
-	defer file.Close()
-	scanner := bufio.NewScanner(file)
-	for scanner.Scan() {
+	for line := range bytes.Lines(raw) {
+		if line[len(line)-1] != '\n' {
+			return false, nil
+		}
 		var event Receipt
-		if json.Unmarshal(scanner.Bytes(), &event) == nil && validReceipt(event) && event.State == Refused {
-			s.refused[event.ID] = event
+		valid := json.Unmarshal(line, &event) == nil && validReceipt(event)
+		previous, found := s.receipts[event.ID]
+		if event.State == pending {
+			valid = valid && !found && len(s.receipts) < localReceiptLimit
+		} else {
+			valid = valid && found && previous.State == pending && sameIntent(previous, event)
+		}
+		if !valid {
+			return false, fmt.Errorf("%s has an invalid receipt at byte %d", receiptLog, s.read)
+		}
+		s.receipts[event.ID] = event
+		s.read += int64(len(line))
+	}
+	return true, nil
+}
+
+// recorded finds a receipt that Record saved. It looks in the current log first,
+// so a rotation by another process cannot hide a record. The log holds no
+// pending effect, so an unreadable line is skipped.
+func (s *Local) recorded(id string) (Receipt, bool) {
+	for _, name := range []string{denialLog, denialLogOld} {
+		file, err := s.openLog(name, os.O_RDONLY)
+		if err != nil {
+			continue
+		}
+		defer file.Close()
+		scanner := bufio.NewScanner(file)
+		for scanner.Scan() {
+			var event Receipt
+			if json.Unmarshal(scanner.Bytes(), &event) == nil && event.ID == id && validReceipt(event) && terminal(event.State) {
+				return event, true
+			}
 		}
 	}
+	return Receipt{}, false
 }
 
 func validReceipt(r Receipt) bool {
@@ -221,86 +259,62 @@ func sameIntent(a, b Receipt) bool {
 	return a.Actor == b.Actor && a.Tool == b.Tool && a.Digest == b.Digest
 }
 
-func (s *Local) Reserve(ctx context.Context, receipt Receipt) (bool, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if err := s.check(ctx); err != nil {
-		return false, err
-	}
-	receipt.State, receipt.Time = pending, time.Now().UTC().Format(time.RFC3339Nano)
-	if !validReceipt(receipt) {
-		return false, ErrUnavailable
-	}
-	if prior, ok := s.receipts[receipt.ID]; ok {
-		if !sameIntent(prior, receipt) {
-			return false, ErrUnavailable
+// Reserve saves a receipt before its effect starts. It reports false when the
+// same call already has one.
+func (s *Local) Reserve(ctx context.Context, receipt Receipt) (started bool, err error) {
+	err = s.exclusive(ctx, func() error {
+		receipt.State, receipt.Time = pending, time.Now().UTC().Format(time.RFC3339Nano)
+		if !validReceipt(receipt) {
+			return ErrUnavailable
 		}
-		return false, nil
-	}
-	if len(s.receipts) >= localReceiptLimit {
-		return false, ErrFull
-	}
-	if err := s.append(receipt); err != nil {
-		return false, err
-	}
-	return true, nil
+		if prior, ok := s.receipts[receipt.ID]; ok {
+			if !sameIntent(prior, receipt) {
+				return ErrUnavailable
+			}
+			return nil
+		}
+		if len(s.receipts) >= localReceiptLimit {
+			return ErrFull
+		}
+		started = true
+		return s.append(receipt)
+	})
+	return started && err == nil, err
 }
 
 func (s *Local) Finish(ctx context.Context, receipt Receipt, state Outcome) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if err := s.check(ctx); err != nil {
-		return err
-	}
-	prior, ok := s.receipts[receipt.ID]
-	if !ok || !sameIntent(prior, receipt) || prior.State != pending || !terminal(state) {
-		return ErrUnavailable
-	}
-	prior.State = state
-	prior.Time = time.Now().UTC().Format(time.RFC3339Nano)
-	return s.append(prior)
-}
-
-// Deny records a write that policy or arguments refused before any effect. The
-// refusal stands whether or not the record can be saved.
-func (s *Local) Deny(receipt Receipt) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	receipt.State, receipt.Time = Refused, time.Now().UTC().Format(time.RFC3339Nano)
-	if s.denials == nil || !validReceipt(receipt) {
-		return ErrUnavailable
-	}
-	info, err := s.denials.Stat()
-	if err != nil {
-		return ErrUnavailable
-	}
-	if info.Size() >= denialLogLimit {
-		if err := s.rotateDenials(); err != nil {
+	return s.exclusive(ctx, func() error {
+		prior, ok := s.receipts[receipt.ID]
+		if !ok || !sameIntent(prior, receipt) || prior.State != pending || !terminal(state) {
 			return ErrUnavailable
 		}
-	}
-	raw, err := json.Marshal(receipt)
-	if err != nil {
-		return ErrUnavailable
-	}
-	if _, err := s.denials.Write(append(raw, '\n')); err != nil {
-		return ErrUnavailable
-	}
-	s.refused[receipt.ID] = receipt
-	return nil
+		prior.State = state
+		prior.Time = time.Now().UTC().Format(time.RFC3339Nano)
+		return s.append(prior)
+	})
 }
 
-// rotateDenials keeps the previous log and starts an empty one.
-func (s *Local) rotateDenials() error {
-	if err := s.root.Rename(denialLog, denialLogOld); err != nil {
-		return err
-	}
-	_ = s.denials.Close()
-	var err error
-	s.denials, err = s.openLog(denialLog, os.O_WRONLY|os.O_CREATE|os.O_APPEND)
-	clear(s.refused)
-	s.loadDenials(denialLogOld)
-	return err
+// Record saves the final receipt of a call that changed nothing: a refused write
+// or a download. The outcome stands whether or not the record can be saved.
+func (s *Local) Record(receipt Receipt, state Outcome) error {
+	return s.exclusive(context.Background(), func() error {
+		receipt.State, receipt.Time = state, time.Now().UTC().Format(time.RFC3339Nano)
+		raw, err := json.Marshal(receipt)
+		if err != nil || !validReceipt(receipt) || !terminal(state) {
+			return ErrUnavailable
+		}
+		if info, err := s.root.Lstat(denialLog); err == nil && info.Size() >= denialLogLimit {
+			if err := s.root.Rename(denialLog, denialLogOld); err != nil {
+				return err
+			}
+		}
+		file, err := s.openLog(denialLog, os.O_WRONLY|os.O_CREATE|os.O_APPEND)
+		if err != nil {
+			return err
+		}
+		_, err = file.Write(append(raw, '\n'))
+		return errors.Join(err, file.Close())
+	})
 }
 
 func (s *Local) Query(ctx context.Context, actor, id string) (Receipt, bool, error) {
@@ -309,9 +323,14 @@ func (s *Local) Query(ctx context.Context, actor, id string) (Receipt, bool, err
 	if s.failed || ctx.Err() != nil {
 		return Receipt{}, false, ErrUnavailable
 	}
+	if s.file != nil {
+		if _, err := s.refresh(); err != nil {
+			return Receipt{}, false, ErrUnavailable
+		}
+	}
 	receipt, ok := s.receipts[id]
 	if !ok {
-		receipt, ok = s.refused[id]
+		receipt, ok = s.recorded(id)
 	}
 	if !ok || receipt.Actor != actor {
 		return Receipt{}, false, nil
@@ -322,22 +341,14 @@ func (s *Local) Query(ctx context.Context, actor, id string) (Receipt, bool, err
 	return receipt, true, nil
 }
 
-func (s *Local) check(ctx context.Context) error {
-	if s.inspect {
-		return ErrBusy
-	}
-	if s.file == nil || s.failed {
-		return ErrUnavailable
-	}
-	return ctx.Err()
-}
-
+// append saves one record. The caller holds the lock.
 func (s *Local) append(receipt Receipt) error {
 	raw, err := json.Marshal(receipt)
 	if err != nil {
 		return ErrUnavailable
 	}
-	if _, err := s.file.Write(append(raw, '\n')); err != nil {
+	raw = append(raw, '\n')
+	if _, err := s.file.Write(raw); err != nil {
 		s.failed = true
 		return ErrUnavailable
 	}
@@ -346,6 +357,7 @@ func (s *Local) append(receipt Receipt) error {
 		return ErrUnavailable
 	}
 	s.receipts[receipt.ID] = receipt
+	s.read += int64(len(raw))
 	return nil
 }
 
@@ -353,11 +365,9 @@ func (s *Local) Close() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var err error
-	for _, file := range []*os.File{s.file, s.denials} {
-		if file != nil {
-			err = errors.Join(err, file.Close())
-		}
+	if s.file != nil {
+		err = s.file.Close()
 	}
-	s.file, s.denials = nil, nil
+	s.file = nil
 	return errors.Join(err, s.root.Close())
 }

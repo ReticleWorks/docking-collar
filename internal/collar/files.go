@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"path"
 	"slices"
 	"strings"
@@ -27,6 +28,10 @@ func fileCallOf(ctx context.Context) *fileCall { return ctx.Value(fileCallKey{})
 
 // fileLedger keeps the receipt of the write in the context.
 type fileLedger struct{}
+
+func (fileLedger) Lock(ctx context.Context, root string) (io.Closer, error) {
+	return fileCallOf(ctx).write.journal.Lock(ctx, "folder-"+digest(root)[:16])
+}
 
 func (fileLedger) Prepare(ctx context.Context) error { return fileCallOf(ctx).write.reserve(ctx) }
 
@@ -81,6 +86,7 @@ func (a *application) registerFiles(context.Context) error {
 	if err != nil {
 		return err
 	}
+	a.files = engine
 	journals := map[string]*audit.Local{}
 	for _, track := range a.config.Tracks {
 		if track.ReadOnly {
@@ -162,6 +168,9 @@ func (a *application) fileFailure(ctx context.Context, call *fileCall, id string
 		if result, settled := call.write.settle(ctx, call.NativeCall); settled {
 			return result
 		}
+	}
+	if errors.Is(err, audit.ErrBusy) {
+		return busy(id)
 	}
 	var missing denial
 	if errors.As(err, &missing) {
