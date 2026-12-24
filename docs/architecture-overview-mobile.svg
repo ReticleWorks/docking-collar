@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 576" width="400" height="576" role="img" aria-labelledby="ot od">
+  <title id="ot">Docking Collar overview: bring agents to your work</title>
+  <desc id="od">Local agents, desktop apps, web and cloud agents, and scripts connect through four doors to Docking Collar. Docking Collar checks policy, serves many agents at once, provides file-transfer links, and runs messaging on NATS JetStream. It connects them to your work: your folders, 24 starter packs, JSON APIs and MCP servers.</desc>
+  <style>
+    text { fill:#17252c; text-anchor:middle; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif; }
+    .bg { fill:#fbfaf7; stroke:#d9dcd8; }
+    .card { fill:#ffffff; stroke:#aebcc0; stroke-width:1.5; }
+    .core { fill:#1d6c77; stroke:#1d6c77; stroke-width:1.5; }
+    .flow { fill:none; stroke:#1d6c77; stroke-width:3; }
+    .head, .verb { fill:#1d6c77; }
+    .lead { fill:#4c5b63; font-size:15.5px; }
+    .title { font-size:25px; font-weight:700; }
+    .name { font-size:20px; font-weight:700; }
+    .item { font-size:16.5px; font-weight:500; }
+    .verb { font-size:16px; font-weight:650; }
+    .on { fill:#ffffff; }
+    @media (prefers-color-scheme: dark) {
+      text { fill:#eaf0f1; }
+      .bg { fill:#10181c; stroke:#2c3a41; }
+      .card { fill:#1b272d; stroke:#4a5e67; }
+      .core { stroke:#5fb6c1; }
+      .flow { stroke:#5fb6c1; }
+      .head, .verb { fill:#5fb6c1; }
+      .lead { fill:#a9b8be; }
+      .on { fill:#ffffff; }
+    }
+  </style>
+  <rect class="bg" x="0.5" y="0.5" width="399" height="575" rx="14"/>
+  <text class="title" x="200" y="44">Bring agents to your work</text>
+  <text class="lead" x="200" y="70">rather than moving your work into each agent.</text>
+  
+  <rect class="card" x="16" y="92" width="368" height="122" rx="12"/>
+  <text class="name" x="200" y="126">Any agent</text>
+  <text class="item" x="110" y="160">Local</text>
+  <text class="item" x="290" y="160">Desktop</text>
+  <text class="item" x="110" y="191">Web and cloud</text>
+  <text class="item" x="290" y="191">Scripts</text>
+  <path class="flow" d="M200 221V246"/>
+  <path class="head" d="M200 257l-8 -14h16z"/>
+  <text class="verb" x="244" y="243">4 doors</text>
+  
+  <rect class="core" x="16" y="264" width="368" height="122" rx="12"/>
+  <text class="name on" x="200" y="298">Docking Collar</text>
+  <text class="item on" x="110" y="332">Policy</text>
+  <text class="item on" x="290" y="332">Many agents</text>
+  <text class="item on" x="110" y="363">File links</text>
+  <text class="item on" x="290" y="363">NATS JetStream</text>
+  <path class="flow" d="M200 393V418"/>
+  <path class="head" d="M200 429l-8 -14h16z"/>
+  <text class="verb" x="260" y="415">you allow</text>
+  
+  <rect class="card" x="16" y="436" width="368" height="122" rx="12"/>
+  <text class="name" x="200" y="470">Your work</text>
+  <text class="item" x="110" y="504">Folders</text>
+  <text class="item" x="290" y="504">24 starter packs</text>
+  <text class="item" x="110" y="535">JSON APIs</text>
+  <text class="item" x="290" y="535">MCP servers</text>
+</svg>

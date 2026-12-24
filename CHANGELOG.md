@@ -7,7 +7,8 @@ version can change the configuration.
 
 ### Added
 
-- An architecture diagram in the README, with a version for small screens.
+- An overview diagram and a full architecture diagram in the README, each with a version
+  for small screens.
 
 ## 0.3.0
 
