@@ -1,7 +1,7 @@
 # Docking Collar
 
 [Docking Collar](https://github.com/ReticleWorks/docking-collar) is a standalone
-Go server for the Model Context Protocol (MCP) built around one idea: **bring
+Go server for the Model Context Protocol (MCP), a universal docking collar, built around one idea: **bring
 agents to your work, rather than moving your work into each agent.** Your files,
 tools, and shared context stay where they live, and each MCP client docks in
 under a local policy that controls exactly what it can read, write, or call. You
