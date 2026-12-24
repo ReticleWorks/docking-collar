@@ -137,12 +137,12 @@ func (w *write) settle(ctx context.Context, call mcp.NativeCall) (mcp.NativeResu
 		}
 		switch {
 		case errors.Is(w.failure, audit.ErrBusy):
-			return refused(id, "Another collar process owns the receipt store, so this one cannot write. Send the call to that server with --http."), true
+			return problem(id, "CALL_RETRY", envelope.NotDispatched, true, "Another collar process holds the receipt store, so nothing was started. Try again."), true
 		case errors.Is(w.failure, audit.ErrFull):
 			return refused(id, "The receipt store is full. Set audit_dir to a new folder, or move the old receipts away while no server runs."), true
 		}
 		w.app.unsaved(w.receipt, w.failure)
-		return refused(id, "No receipt could be saved, so the write was not started. The receipt store needs attention."), true
+		return refused(id, "No receipt could be saved, so nothing was started. The receipt store needs attention."), true
 	}
 	stored, found, err := w.journal.Query(context.WithoutCancel(ctx), w.receipt.Actor, id)
 	if !w.started && w.failure == nil {

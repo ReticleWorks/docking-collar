@@ -83,9 +83,11 @@ type Target struct {
 	Path string
 }
 
-// Ledger keeps the receipt of the write in ctx. Prepare runs before any effect
-// and Finish after it. Abandon records that nothing changed.
+// Ledger keeps the receipt of the write in ctx. Lock keeps every other process
+// from writing below root. Prepare runs before any effect and Finish after it.
+// Abandon records that nothing changed.
 type Ledger interface {
+	Lock(ctx context.Context, root string) (io.Closer, error)
 	Prepare(ctx context.Context) error
 	Finish(ctx context.Context, done bool) error
 	Abandon(ctx context.Context) error
@@ -150,7 +152,7 @@ func (e *Engine) Call(ctx context.Context, name string, raw json.RawMessage) (an
 	alias := e.routes[name].Track == ""
 	_, route, ok := e.Resolve(name, raw)
 	if !ok {
-		return nil, Problem("track must be one of: " + strings.Join(slices.Sorted(maps.Keys(e.tracks)), ", ") + ", and allow this operation.")
+		return nil, e.unknownTrack()
 	}
 	if alias {
 		var fields map[string]json.RawMessage
@@ -160,10 +162,25 @@ func (e *Engine) Call(ctx context.Context, name string, raw json.RawMessage) (an
 		delete(fields, "track")
 		raw, _ = json.Marshal(fields)
 	}
+	return e.run(ctx, ioTimeout, route, func(ctx context.Context, op *operation) (any, error) {
+		if route.Write {
+			return op.write(ctx, raw)
+		}
+		return op.read(ctx, raw)
+	})
+}
+
+func (e *Engine) unknownTrack() error {
+	return Problem("track must be one of: " + strings.Join(slices.Sorted(maps.Keys(e.tracks)), ", ") + ", and allow this operation.")
+}
+
+// run opens the folder of an admitted route for work. Writes to one folder run
+// one at a time, across all processes.
+func (e *Engine) run(ctx context.Context, timeout time.Duration, route Route, work func(context.Context, *operation) (any, error)) (any, error) {
 	if err := e.cfg.Authorize(ctx, Target{Route: route}); err != nil {
 		return nil, err
 	}
-	value, err := runIO(ctx, e.slots, func(ctx context.Context) (any, error) {
+	value, err := runIO(ctx, timeout, e.slots, func(ctx context.Context) (any, error) {
 		jail, err := openJail(e.tracks[route.Track].Root)
 		if err != nil {
 			return nil, err
@@ -171,16 +188,21 @@ func (e *Engine) Call(ctx context.Context, name string, raw json.RawMessage) (an
 		defer jail.Close()
 		op := &operation{engine: e, route: route, track: e.tracks[route.Track], jail: jail}
 		if !route.Write {
-			return op.read(ctx, raw)
+			return work(ctx, op)
 		}
-		writer := e.writers[filepath.Clean(op.track.Root)]
+		root := filepath.Clean(op.track.Root)
 		select {
-		case writer <- struct{}{}:
-			defer func() { <-writer }()
-			return op.write(ctx, raw)
+		case e.writers[root] <- struct{}{}:
+			defer func() { <-e.writers[root] }()
 		case <-ctx.Done():
 			return nil, ctx.Err()
 		}
+		lock, err := e.cfg.Ledger.Lock(ctx, root)
+		if err != nil {
+			return nil, err
+		}
+		defer lock.Close()
+		return work(ctx, op)
 	})
 	if route.Write && errors.Is(err, errAbandoned) {
 		return nil, errors.Join(ErrUnknown, err)
@@ -297,8 +319,8 @@ func decode(raw json.RawMessage, dst any, required ...string) error {
 // runIO bounds the wait and the number of file operations in flight. A call on
 // a stalled network mount can outlive its request; it keeps its slot until the
 // operating system returns.
-func runIO(ctx context.Context, slots chan struct{}, work func(context.Context) (any, error)) (any, error) {
-	ctx, cancel := context.WithTimeout(ctx, ioTimeout)
+func runIO(ctx context.Context, timeout time.Duration, slots chan struct{}, work func(context.Context) (any, error)) (any, error) {
+	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	select {
 	case slots <- struct{}{}:

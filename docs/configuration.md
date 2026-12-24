@@ -30,13 +30,15 @@ the server after you edit this file. The [policy](policy.md) needs no restart.
 | `http_services` | [Catalog files](catalogs.md), one for each HTTP service. |
 | `mcp_services` | [Remote MCP servers](catalogs.md#mcp-services). |
 | `messaging` | The [message store](messaging.md). |
+| `transfers` | Limits for [file transfer links](transfers.md#settings). |
+| `oauth` | A [login for web clients](remote-clients.md#log-in-with-oauth). Off by default. |
 | `redact_urls` | `true` also removes every URL from service results and messages. The default is `false`: URLs stay. |
 | `viewer_url` | The address of a web viewer for your folders. An agent can then paste a link such as `VIEWER_URL/documents/a.md` as a path. |
 | `allow_remote` | `true` lets `serve --http` listen on an address that other computers can reach. The same as `--allow-remote`. |
 | `allowed_hosts` | Host names, beside loopback, that HTTP requests may use. Names only, without a port. |
 | `allowed_origins` | Browser origins that may call the server, such as `https://app.example.com`. A request that carries another `Origin` is refused. |
 
-[Remote clients](remote-clients.md) explains the last three.
+[Remote clients](remote-clients.md) explains `oauth` and the last three.
 
 ## Folders
 
@@ -63,7 +65,11 @@ it. New files have mode 0600 and new folders 0700. A replaced file keeps its mod
 
 Limits: a text page is 256 KiB by default and 3 MiB at most, and a written file is
 at most 64 MiB. A single message to the server is at most 1 MiB, so one `upload_file`
-call holds about 750 KB.
+call holds about 750 KB. Larger files go through [transfer links](transfers.md).
+
+Several `collar` processes can use the same configuration at once. Writes to one folder run
+one at a time across all processes that share its `audit_dir`, so `expected_sha256` admits
+only one of two writers. Other programs do not take part in this.
 
 Do not share a folder that contains `collar.json`, `policy.json`, a catalog, a key, the
 file of a [secret reference](#secrets) or an `audit_dir`. The server refuses to start

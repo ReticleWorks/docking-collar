@@ -25,14 +25,15 @@ Common options:
 | `--http URL` | Use a running server. Plain HTTP works only for this computer. |
 | `--compact` | Offer one tool for each group. See below. |
 
-## Which process writes
+## Several processes at once
 
-One process at a time owns the receipts, so only that process can write. While a server
-or a stdio client runs:
+Servers, stdio clients and commands can all run at the same time with one configuration.
+Each takes a short lock while it saves a receipt or writes to a folder. If another process
+holds a lock for too long, the call fails without a change, and you can repeat it.
 
-- `doctor`, `list`, `describe`, `functions` and calls that read still work.
-- `call` refuses a write and tells you to add `--http URL`, which sends it to the server.
-- A second `serve` stops with "another collar process is using this receipt store".
+`doctor`, `list`, `describe` and `functions` never write.
+[File transfer links](transfers.md) come only from a server over HTTP, so `call` needs
+`--http URL` for them.
 
 ## collar configure
 

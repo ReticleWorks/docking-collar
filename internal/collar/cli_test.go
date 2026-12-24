@@ -166,10 +166,6 @@ func TestDoctor(t *testing.T) {
 			t.Fatalf("doctor %v beside a running server: %v", options, report)
 		}
 	}
-	// Reads work beside the server too, and a write says who holds the receipts.
-	f.must(t, "documents_read", object{"path": "welcome.txt"})
-	f.refused(t, "--http", "workspace_write_file", object{"path": "a.txt", "content": "a"})
-	requireFailure(t, "another collar process", "serve", "--config", f.config, "--stdio")
 	s.stop()
 	f.configure(t, func(doc object) { doc["tracks"] = []any{} })
 	if warnings, _ := check(f.config)["warnings"].([]any); len(warnings) != 3 {
