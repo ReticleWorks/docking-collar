@@ -279,6 +279,9 @@ func readBearer(ctx context.Context, config Config, tokenFile string) (string, e
 		if err != nil {
 			return "", err
 		}
+		if err := config.outside(absolute); err != nil {
+			return "", fmt.Errorf("--token-file: %w", err)
+		}
 		return readSecret(ctx, "--token-file", "file:"+absolute)
 	case os.Getenv(bearerVariable) != "":
 		return readSecret(ctx, bearerVariable, "env:"+bearerVariable)

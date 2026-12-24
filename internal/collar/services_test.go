@@ -148,7 +148,10 @@ func TestServiceRequests(t *testing.T) {
 				"at":      "https://user:p@ssw0rd@db.example/x",
 				"html":    "https://files.example/a?part=1&amp;sig=htmlsignature99",
 				"json":    `{"url":"https://files.example/a?part=1\u0026sig=jsonsignature99"`,
-				"camel":   "https://files.example/a?accessToken=camelcase99"})
+				"camel":   "https://files.example/a?accessToken=camelcase99",
+				"slashes": `{"url":"https:\/\/user:slashpass99@db.example\/x"`,
+				"hook":    `{"url":"https:\/\/hooks.slack.com\/services\/T0\/B0\/hookpart99"`,
+				"aws":     "aws_secret_access_key = awstext99", "SecretAccessKey": "awsfield99"})
 		case "/away":
 			http.Redirect(w, r, other.URL, http.StatusFound)
 		default:
@@ -179,7 +182,8 @@ func TestServiceRequests(t *testing.T) {
 			t.Errorf("redact_urls %v: page is %q", all, got.string("page"))
 		}
 		for _, secret := range []string{"abcdef0123456789", "hunter2hunter2", "abcdefghijklmnop", "0123456789abcdef",
-			"deploytoken", "ssw0rd", "htmlsignature", "jsonsignature", "camelcase"} {
+			"deploytoken", "ssw0rd", "htmlsignature", "jsonsignature", "camelcase", "slashpass", "hookpart",
+			"awstext", "awsfield"} {
 			if strings.Contains(got.text(), secret) {
 				t.Errorf("redact_urls %v: the result holds %q", all, secret)
 			}

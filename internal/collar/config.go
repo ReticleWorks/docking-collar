@@ -77,6 +77,20 @@ func (c Config) folders() []tracks.TrackConfig {
 	return folders
 }
 
+// outside refuses a file that lies in a folder.
+func (c Config) outside(files ...string) error {
+	for _, file := range files {
+		folder, err := tracks.Holding(file, c.folders())
+		if err != nil {
+			return err
+		}
+		if folder != "" {
+			return fmt.Errorf("%s is inside the folder %q, where an agent could reach it; move it out", file, folder)
+		}
+	}
+	return nil
+}
+
 func loadConfig(file string) (Config, error) {
 	var config Config
 	raw, err := readConfigFile(file, configLimit)
@@ -137,6 +151,9 @@ func decodeConfig(raw []byte, config *Config) error {
 func (c Config) validate() error {
 	if c.Policy == "" || c.AuditDir == "" {
 		return errors.New("policy and audit_dir are required")
+	}
+	if c.Messaging.URL == "" && c.Messaging != (Messaging{}) {
+		return errors.New("messaging needs nats_url")
 	}
 	for _, origin := range c.Origins {
 		u, err := url.Parse(origin)

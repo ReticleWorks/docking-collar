@@ -15,7 +15,7 @@ import (
 
 // Stdio serves one client whose bearer the local configuration supplies. The
 // bearer and the grants are checked again for every message. When ctx ends, it
-// finishes the current call and returns without waiting for more input.
+// cancels the current call and returns without waiting for more input.
 func (s *Server) Stdio(ctx context.Context, in io.Reader, out io.Writer, token string) error {
 	current := s.authenticator(token, true)
 	first, err := current()

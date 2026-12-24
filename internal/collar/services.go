@@ -66,7 +66,7 @@ func (a *application) registerHTTPServices(context.Context) error {
 			return fmt.Errorf("http_services: %s: %w", file, err)
 		}
 		if credential := catalog.Provider.Credential; credential != nil {
-			if err := a.outside(secretFile(credential.Ref)); err != nil {
+			if err := a.config.outside(secretFile(credential.Ref)); err != nil {
 				return fmt.Errorf("http_services: %s: %w", file, err)
 			}
 		}

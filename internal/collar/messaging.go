@@ -51,9 +51,6 @@ func (d directory) Admin(agent string) bool {
 func (a *application) registerMessaging(ctx context.Context) error {
 	settings := a.config.Messaging
 	if settings.URL == "" {
-		if settings != (Messaging{}) {
-			return errors.New("messaging needs nats_url")
-		}
 		a.server.CallerFacts = func() map[string]any { return map[string]any{"messaging": "unconfigured"} }
 		return nil
 	}

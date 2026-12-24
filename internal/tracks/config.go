@@ -91,6 +91,10 @@ func inside(directory, root string) (bool, error) {
 	}
 	resolved, err := filepath.EvalSymlinks(directory)
 	for errors.Is(err, os.ErrNotExist) && directory != filepath.Dir(directory) {
+		// An agent could create the target of a dangling link later.
+		if _, err := os.Lstat(directory); err == nil {
+			return false, fmt.Errorf("%s is a symbolic link to a path that does not exist", directory)
+		}
 		directory = filepath.Dir(directory)
 		resolved, err = filepath.EvalSymlinks(directory)
 	}

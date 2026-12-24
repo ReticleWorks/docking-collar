@@ -72,21 +72,7 @@ func (a *application) separate() error {
 	for _, service := range a.config.MCPServices {
 		private = append(private, secretFile(service.TokenRef))
 	}
-	return a.outside(private...)
-}
-
-// outside refuses a file that lies in a folder.
-func (a *application) outside(files ...string) error {
-	for _, file := range files {
-		folder, err := tracks.Holding(file, a.config.folders())
-		if err != nil {
-			return err
-		}
-		if folder != "" {
-			return fmt.Errorf("%s is inside the folder %q, where an agent could reach it; move it out", file, folder)
-		}
-	}
-	return nil
+	return a.config.outside(private...)
 }
 
 // secretFile is the file that a secret reference names, or "".

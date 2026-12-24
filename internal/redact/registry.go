@@ -57,16 +57,16 @@ var (
 	skToken   = regexp.MustCompile(`(?i)\bsk-[A-Za-z0-9_-]{16,}`)
 	skNamed   = regexp.MustCompile(`(?i)^sk-(?:ant-(?:api[0-9]{2}-|admin[0-9]*-)?|admin-|none-|proj-|svcacct-|bf-|or-v[0-9]+-|live-|test-)[A-Za-z0-9_-]{16,}$`)
 	skAlnum   = regexp.MustCompile(`(?i)^sk-[A-Za-z0-9]{20,}$`)
-	sensitive = regexp.MustCompile(`(?i)^(?:(?:.*[_-])?(?:token|password|passwd|secret|authorization|api[_-]?key|cookie|private[_-]?key)|(?:access|refresh|id|auth|bearer|session|client)(?:token|secret|key))$`)
-	pair      = regexp.MustCompile(`(?i)\b(?:[a-z0-9]+[_-])*(?:(?:access|refresh|id|auth|bearer|session|client)(?:token|secret|key)|token|password|passwd|secret|api[_-]?key|cookie)\b[\\"' ]*[:=]\s*(?:"(?:\\.|[^"\\])*"|'[^']*'|[^\s,;}]+)`)
+	sensitive = regexp.MustCompile(`(?i)^(?:(?:.*[_-])?(?:token|password|passwd|secret|authorization|api[_-]?key|cookie|private[_-]?key|secret[_-]?access[_-]?key)|(?:access|refresh|id|auth|bearer|session|client)(?:token|secret|key))$`)
+	pair      = regexp.MustCompile(`(?i)\b(?:[a-z0-9]+[_-])*(?:(?:access|refresh|id|auth|bearer|session|client)(?:token|secret|key)|token|password|passwd|secret|api[_-]?key|secret[_-]?access[_-]?key|cookie)\b[\\"' ]*[:=]\s*(?:"(?:\\.|[^"\\])*"|'[^']*'|[^\s,;}]+)`)
 	// These parts of a URL grant access on their own, so they go even when
 	// other URLs stay: a login, a signature, and a webhook address. A login ends
 	// at the last @ before the path, because a password can hold one. The & of
-	// a URL can be escaped, as &amp; in HTML or \u0026 in JSON.
-	urlLogin     = regexp.MustCompile(`(?i)\b([a-z][a-z0-9+.-]*://)[^\s/?#"'<>\\]+@`)
+	// a URL can be escaped, as &amp; in HTML or \u0026 in JSON, and so can a /.
+	urlLogin     = regexp.MustCompile(`(?i)\b([a-z][a-z0-9+.-]*:(?:\\*/){2})[^\s/?#"'<>\\]+@`)
 	urlSignature = regexp.MustCompile(`(?i)((?:[?&;]|\\u0026)(?:x-(?:amz|goog)-(?:signature|credential|security-token)|sig|signature)=)[^\s&"'<>\\]+`)
-	webhook      = regexp.MustCompile(`(?i)\bhttps://(?:hooks\.slack(?:-gov)?\.com/(?:services|workflows|triggers)|(?:[a-z]+\.)?discord(?:app)?\.com/api/(?:v[0-9]+/)?webhooks)/[^\s"'<>\\]+`)
-	anyURL       = regexp.MustCompile(`(?i)\b[a-z][a-z0-9+.-]*://[^\s"'<>\\]+`)
+	webhook      = regexp.MustCompile(`(?i)\bhttps:(?:\\*/){2}(?:hooks\.slack(?:-gov)?\.com\\*/(?:services|workflows|triggers)|(?:[a-z]+\.)?discord(?:app)?\.com\\*/api\\*/(?:v[0-9]+\\*/)?webhooks)(?:\\*/[^\s"'<>\\]+)+`)
+	anyURL       = regexp.MustCompile(`(?i)\b[a-z][a-z0-9+.-]*:(?:\\*/){2}[^\s"'<>\\]+(?:\\*/[^\s"'<>\\]+)*`)
 )
 
 // redactSKKey redacts a complete sk- token when it is key-shaped: a named key

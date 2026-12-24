@@ -42,6 +42,8 @@ func TestErrorsNameTheCause(t *testing.T) {
 		doc["messaging"] = object{"nats_url": "nats://127.0.0.1:1", "password_ref": "env:COLLAR_TEST_UNSET"}
 	})
 	requireFailure(t, "COLLAR_TEST_UNSET is not set", "doctor", "--config", f.config)
+	f.configure(t, func(doc object) { doc["messaging"] = object{"provision": true} })
+	requireFailure(t, "messaging needs nats_url", "doctor", "--config", f.config)
 	f.configure(t, func(doc object) { delete(doc, "messaging"); delete(doc, "bearer_file") })
 	requireFailure(t, "COLLAR_BEARER", "doctor", "--config", f.config)
 	f.configure(t, func(doc object) { doc["bearer_file"] = "keys/reader.token"; doc["colour"] = "red" })
@@ -73,12 +75,23 @@ func TestPrivateFilesStayOutsideFolders(t *testing.T) {
 		doc["mcp_services"] = []object{{"name": "remote", "url": "https://mcp.example/mcp", "token_ref": missing, "tools": object{}}}
 	})
 	requireFailure(t, cause, list...)
+	if err := os.Symlink(f.path("workspace", "later"), f.path("link")); err != nil {
+		t.Fatal(err)
+	}
+	f.configure(t, func(doc object) {
+		doc["mcp_services"].([]any)[0].(object)["token_ref"] = "file:" + f.path("link", "service.key")
+	})
+	requireFailure(t, "symbolic link", list...)
 	f.configure(t, func(doc object) { doc["mcp_services"] = []any{} })
 	f.catalog(t, object{"origin": "https://tasks.example", "public": false, "allow_http": false, "credential": object{"ref": secret},
 		"credential_header": "Authorization", "credential_prefix": "Bearer "}, route("get", "read", "GET", "/a", nil))
 	requireFailure(t, cause, list...)
 	f.configure(t, func(doc object) { doc["http_services"] = []any{} })
 	requireRun(t, list...)
+	if err := os.WriteFile(f.path("workspace", "writer.token"), []byte(f.bearer(t, "writer")), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	requireFailure(t, cause, append(list, "--token-file", f.path("workspace", "writer.token"))...)
 	if err := os.Rename(f.path("policy.json"), f.path("workspace", "policy.json")); err != nil {
 		t.Fatal(err)
 	}
