@@ -8,13 +8,12 @@ under a local policy that controls exactly what it can read, write, or call. You
 can connect local folders, HTTP services, remote MCP tools, and a message
 store—and the local quick start needs no accounts or hosted services.
 
-```text
- Claude Code ─┐                      ┌─ folders on this computer
- Codex ───────┤   MCP over stdio     ├─ HTTP services, from a JSON catalog
- VS Code ─────┼──── or HTTP ─ collar ┼─ tools of other MCP servers
- Claude.ai ───┤                      └─ messages between your agents
- any client ──┘
-```
+<picture>
+  <source media="(max-width: 600px)" srcset="docs/architecture-overview-mobile.svg">
+  <img src="docs/architecture-overview.svg" alt="Bring agents to your work. Local, desktop, web and cloud agents, and scripts plug into four ports on Docking Collar: stdio, HTTP, OAuth and CLI. Inside, a policy check comes first, then concurrency, file transfers and NATS JetStream messaging. On the other side are your folders and 24 packs: 11 read and write, 8 read only, and 5 workflows." width="1080">
+</picture>
+
+[See the full architecture](#full-architecture)
 
 You set up each service once, and every agent you admit can use it. Moving to
 another agent, or adding a second one, needs no new connection to your files or
@@ -172,6 +171,18 @@ what services return.
 - **Folder** or **track**: a directory you share under a name.
 - **Catalog**: a JSON file that describes the operations of one HTTP service.
 - **Receipt**: the stored outcome of one write or refused write.
+
+## Full architecture
+
+<picture>
+  <source media="(max-width: 600px)" srcset="docs/architecture-mobile.svg">
+  <img src="docs/architecture.svg" alt="Diagram: local agents, editors, web and cloud agents, and scripts connect to Docking Collar, one Go binary for Linux and macOS, through four doors: stdio, HTTP with a key, OAuth 2.1 with PKCE, or the collar command line. A policy check runs on every call. Docking Collar keeps service credentials, records writes, keeps paths inside shared folders, moves large files through single-use links, and runs messaging on NATS JetStream. Your folders, 24 starter packs and the JetStream server stay on your side." width="1080">
+</picture>
+
+*Agents dock in and your work stays put. Writes are off until you grant them. Messaging
+on NATS JetStream is built in, and uses a [JetStream server that you run](docs/messaging.md).*
+
+[Architecture](ARCHITECTURE.md) explains how a call is checked and what is trusted.
 
 ## Documentation
 
