@@ -23,7 +23,12 @@ import (
 	"github.com/ReticleWorks/docking-collar/internal/tracks"
 )
 
-const configLimit = 1 << 20
+const (
+	configLimit = 1 << 20
+	// clientLimit is larger, because a client such as Claude Code also keeps its
+	// history in its configuration file.
+	clientLimit = 16 << 20
+)
 
 // Config is collar.json. A relative path starts at the folder of that file.
 type Config struct {
@@ -74,7 +79,7 @@ func (c Config) folders() []tracks.TrackConfig {
 
 func loadConfig(file string) (Config, error) {
 	var config Config
-	raw, err := readConfigFile(file)
+	raw, err := readConfigFile(file, configLimit)
 	if errors.Is(err, os.ErrNotExist) {
 		return config, fmt.Errorf("%s does not exist; run \"collar init DIRECTORY\" or pass --config FILE", file)
 	}
@@ -156,7 +161,7 @@ func (c Config) validate() error {
 	return nil
 }
 
-func readConfigFile(path string) ([]byte, error) {
+func readConfigFile(path string, limit int64) ([]byte, error) {
 	f, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
 	if errors.Is(err, syscall.ELOOP) {
 		return nil, errors.New("the file is a symbolic link; name the file itself")
@@ -169,10 +174,10 @@ func readConfigFile(path string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	if !info.Mode().IsRegular() || info.Size() > configLimit {
-		return nil, errors.New("the file must be a regular file of at most 1 MiB")
+	if !info.Mode().IsRegular() || info.Size() > limit {
+		return nil, fmt.Errorf("the file must be a regular file of at most %d MiB", limit>>20)
 	}
-	return io.ReadAll(io.LimitReader(f, configLimit))
+	return io.ReadAll(io.LimitReader(f, limit))
 }
 
 // initialize creates a working folder with two sample agents.

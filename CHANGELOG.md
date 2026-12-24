@@ -41,3 +41,4 @@ The first tagged release.
 - File writes accept `expected_sha256`.
 - `collar init --help` prints help and creates nothing.
 - Settings that had no effect are removed, and unknown fields are refused.
+- A secret file, a policy or a catalog inside a shared folder stops the server.

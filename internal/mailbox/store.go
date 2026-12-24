@@ -70,7 +70,8 @@ func (s *Store) Close() { s.nc.Close() }
 
 func (s *Store) Connected() bool { return s.nc.IsConnected() }
 
-// Provision creates or updates the stream.
+// Provision creates the stream if it is missing. The settings of an existing
+// stream belong to the operator.
 func (s *Store) Provision(ctx context.Context) error {
 	ctx, cancel := context.WithTimeout(ctx, storeTimeout)
 	defer cancel()
@@ -81,10 +82,17 @@ func (s *Store) Provision(ctx context.Context) error {
 		case <-time.After(20 * time.Millisecond):
 		}
 	}
-	_, err := s.js.CreateOrUpdateStream(ctx, jetstream.StreamConfig{
+	_, err := s.js.Stream(ctx, Stream)
+	if !errors.Is(err, jetstream.ErrStreamNotFound) {
+		return err
+	}
+	_, err = s.js.CreateStream(ctx, jetstream.StreamConfig{
 		Name: Stream, Subjects: []string{streamSubject}, Storage: jetstream.FileStorage,
 		AllowAtomicPublish: true, AllowMsgTTL: true,
 	})
+	if errors.Is(err, jetstream.ErrStreamNameAlreadyInUse) {
+		return nil // someone else has just created it
+	}
 	return err
 }
 
@@ -224,8 +232,9 @@ func (s *Store) request(ctx context.Context, msg *nats.Msg, final bool) error {
 	if ack.Error == nil {
 		return nil
 	}
-	if ack.Error.ErrorCode == jetstream.JSErrCodeStreamWrongLastSequence {
-		return errRace
+	switch ack.Error.ErrorCode {
+	case jetstream.JSErrCodeStreamWrongLastSequence, jetstream.JSErrCodeStreamWrongLastSequenceConstant:
+		return errRace // a replicated stream uses the second code
 	}
 	return fmt.Errorf("%w: JetStream error %d", ErrUnavailable, ack.Error.ErrorCode)
 }

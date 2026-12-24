@@ -32,10 +32,11 @@ everything else works without it.
 | --- | --- |
 | `nats_url` | `nats://` for this computer, `tls://HOST:PORT` for any other. |
 | `user`, `password_ref` | The login, if the server needs one. `password_ref` is a [secret reference](configuration.md#secrets). |
-| `provision` | `true` creates or updates the stream at startup. |
+| `provision` | `true` lets `serve` and `call` create the stream if it is missing. A stream that exists keeps its settings. |
 
 If the server is down when `collar` starts, `collar` keeps trying to connect. Until then,
-message tools return `CALL_RETRY`. With `provision`, the message server must be up.
+message tools return `CALL_RETRY`. With `provision`, `serve` and
+`call` need the message server to be up.
 
 ## The stream
 
@@ -50,7 +51,14 @@ Everything is in one stream. If you create it yourself, use these settings:
 | Per-message TTL | allowed |
 
 By default nothing expires. Set a maximum age or size on the stream if you want old
-messages to go. Give each group of agents its own NATS account, because every process that
+messages to go. The limit then applies to every record in the stream, not only to messages:
+
+- A subscription goes when the agent has not changed it, or confirmed a notice, for that
+  long. The agent then gets no notices until it subscribes again.
+- A pause ends early if it is longer than the maximum age.
+- A `request_key` is forgotten, so a later retry stores the message again.
+
+Choose a maximum age well above your longest pause and retry. Give each group of agents its own NATS account, because every process that
 can reach the stream can read all of it.
 
 ## Requests
@@ -74,7 +82,15 @@ pending ── acknowledged ── done or rejected
 
 `agent_message_wait` returns as soon as something arrives, or after 30 seconds. The most it
 waits is 45 seconds, which `"until": "terminal"` also uses. Pass the `cursor` it returns as
-`after` in the next call, so that no answer is missed in between.
+`after` in the next call, so that no answer is missed in between. New messages come first,
+oldest first. If there are more than `limit`, the next wait returns the rest. Open requests
+from before fill the remaining places, and come back until you reply to them.
+
+Over stdio, a client's calls run one at a time, so a wait holds back its other calls for up
+to 45 seconds. Use a shorter wait, or connect over HTTP, if that is a problem.
+
+An agent with `messages_admin` can read the messages of others, list every open request with
+`"scope": "all"` in `agent_message_view`, and answer or stop any request.
 
 ## Topics
 

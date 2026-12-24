@@ -291,7 +291,7 @@ func messageTools(box *mailbox.Mailbox) []messageTool {
 		},
 		{
 			name: "agent_message_wait",
-			description: "Wait for work: returns your pending requests, new answers and replies, and topic notices as soon as there are any. " +
+			description: "Wait for work: returns new messages, oldest first, then your older pending requests, and topic notices, as soon as there are any. " +
 				"Pass the returned cursor as after, so nothing that arrives between two calls is missed.",
 			schema: messageSchema(map[string]property{
 				"timeout_seconds": {"type": "number", "minimum": 0, "default": 30, "description": "Seconds to wait, at most 45."},

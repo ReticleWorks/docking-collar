@@ -97,14 +97,14 @@ of the credential fields, and a route with the path `/record.json` and no proper
 | --- | --- |
 | `id` | The name of the service in the policy. |
 | `origin` | Scheme and host, such as `https://api.example.com`. Every request goes there, and a redirect is an error. |
-| `credential` | `{"ref": "env:NAME"}` or `{"ref": "file:/path"}`. See [secrets](configuration.md#secrets). An optional `caller` is a label. |
+| `credential` | `{"ref": "env:NAME"}` or `{"ref": "file:/path"}`. See [secrets](configuration.md#secrets). |
 | `credential_header` | `Authorization` or `X-Api-Key`. |
 | `credential_prefix` | `"Bearer "` or empty. |
 | `public` | `true` for a service without a credential. |
 | `static_headers` | Fixed headers: `Accept`, `Accept-Language`, `User-Agent`, and names that end in `-Version`, such as `Notion-Version`. Other headers are refused, so a key cannot end up here. |
 | `allow_http` | `true` permits plain HTTP to this computer. It cannot be combined with a credential. |
 | `allow_private` | `true` permits an address on a private network. |
-| `bounds` | All five are required. `pages` limits pagination. |
+| `bounds` | All five are required. `pages` limits pagination. `response_bytes` is at most 16777216 (16 MiB). |
 
 A name that resolves to a private, loopback or link-local address is refused when the
 connection is made. `allow_private` lifts that for private and loopback addresses.
@@ -116,7 +116,7 @@ Link-local addresses, which cloud metadata services use, are always refused.
 | --- | --- |
 | `name` | The tool name. Start it with the service, so that names do not collide. |
 | `aliases` | More names for the same tool. |
-| `operation` | The name used in `service_writes`. |
+| `operation` | The name used in `service_writes`. Each route of a service needs its own. |
 | `description` | What the agent reads. Say when to use the tool. |
 | `effect` | `read`, `write` or `destructive`. |
 | `method`, `path` | `{name}` in the path takes a required string argument and fills one whole segment. A path can end in `/`. |
@@ -128,7 +128,6 @@ Link-local addresses, which cloud metadata services use, are always refused.
 | `pagination` | `offset` follows `next_page.offset` and joins the `data` lists. |
 | `fanout` | Repeats a GET for each value of a list argument: `{"source": "ids", "parameter": "id", "max_items": 20}`. `csv` splits a string, and `join` joins text results. |
 | `profiles` | Offers the tool only in these [profiles](cli.md#fewer-tools). `full` is a session without one. |
-| `provider`, `projector`, `resources` | Accepted from older catalogs. They change nothing. |
 
 A `read` uses `GET`, or `POST` with a GraphQL query. A `write` uses `POST`, `PUT` or
 `PATCH`. A `DELETE` must be `destructive`. Mark any other route that loses data as

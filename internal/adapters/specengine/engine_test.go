@@ -15,9 +15,9 @@ import (
 
 type receipts struct{ states []audit.Outcome }
 
-func (r *receipts) Reserve(context.Context, Intent, string) (bool, error) { return true, nil }
+func (r *receipts) Reserve(context.Context) (bool, error) { return true, nil }
 
-func (r *receipts) Finish(_ context.Context, _ Intent, _ string, state audit.Outcome) error {
+func (r *receipts) Finish(_ context.Context, state audit.Outcome) error {
 	r.states = append(r.states, state)
 	return nil
 }
@@ -65,7 +65,7 @@ func TestCredentialLeavesOnlyInItsHeader(t *testing.T) {
 	}
 	engine.routes["tasks_ok"].provider.endpoint.client.Transport = web.Client().Transport
 	call := func(name string) (string, error) {
-		value, err := engine.Invoke(t.Context(), name, Call{Caller: "a", ID: "1", Arguments: json.RawMessage("{}")})
+		value, err := engine.Invoke(t.Context(), name, json.RawMessage("{}"))
 		return string(value), err
 	}
 	if value, err := call("tasks_ok"); err != nil || value != `{"ok":true}` {

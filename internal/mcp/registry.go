@@ -198,9 +198,6 @@ var profiles = map[string][]Family{
 	"messaging": {Messages},
 }
 
-// ValidProfile reports whether a catalog route may name this profile.
-func ValidProfile(name string) bool { _, ok := profiles[name]; return ok || name == "full" }
-
 func inProfile(selected string, tool NativeTool) bool {
 	if tool.Family == Connector {
 		return true

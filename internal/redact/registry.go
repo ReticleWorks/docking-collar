@@ -22,7 +22,7 @@ const (
 var ErrUnsafe = errors.New("response withheld: it could not be checked for credentials")
 
 // Registry holds the literal secrets this process uses. It has no way to list
-// or serialize them.
+// them.
 type Registry struct {
 	urls   bool
 	mu     sync.RWMutex
@@ -50,10 +50,6 @@ func (r *Registry) Add(secret string) error {
 	return nil
 }
 
-func (*Registry) String() string               { return "[redacted]" }
-func (*Registry) GoString() string             { return "[redacted]" }
-func (*Registry) MarshalJSON() ([]byte, error) { return nil, ErrUnsafe }
-
 var (
 	credentials = regexp.MustCompile(`(?i)\b(?:bearer|basic)\s+[^\s"',;<>\\]+|\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+|\b(?:gh[pousr]_|github_pat_|xox[baprs]-)[A-Za-z0-9_-]{6,}|(?-i:\b(?:AKIA|ASIA)[0-9A-Z]{16}\b|\b(?:glpat-|whsec_|hv[sb]\.[A-Za-z0-9._-]{8,})[A-Za-z0-9._+=-]{8,}|\bnpm_[A-Za-z0-9]{36,}\b|\bpypi-AgEI[A-Za-z0-9_-]{50,}|\bs\.[A-Za-z0-9]{24,}\b|\b(?:AIza[0-9A-Za-z_-]{20,}|ya29\.[0-9A-Za-z._-]{10,}|AGE-SECRET-KEY-1[A-Z0-9]{20,})\b)`)
 	// Require a complete key-shaped token. URL slugs often start with
@@ -62,11 +58,13 @@ var (
 	skNamed   = regexp.MustCompile(`(?i)^sk-(?:ant-(?:api[0-9]{2}-|admin[0-9]*-)?|admin-|none-|proj-|svcacct-|bf-|or-v[0-9]+-|live-|test-)[A-Za-z0-9_-]{16,}$`)
 	skAlnum   = regexp.MustCompile(`(?i)^sk-[A-Za-z0-9]{20,}$`)
 	sensitive = regexp.MustCompile(`(?i)^(?:(?:.*[_-])?(?:token|password|passwd|secret|authorization|api[_-]?key|cookie|private[_-]?key)|(?:access|refresh|id|auth|bearer|session|client)(?:token|secret|key))$`)
-	pair      = regexp.MustCompile(`(?i)\b(?:[a-z0-9]+[_-])*(?:token|password|passwd|secret|api[_-]?key|cookie)\b[\\"' ]*[:=]\s*(?:"(?:\\.|[^"\\])*"|'[^']*'|[^\s,;}]+)`)
+	pair      = regexp.MustCompile(`(?i)\b(?:[a-z0-9]+[_-])*(?:(?:access|refresh|id|auth|bearer|session|client)(?:token|secret|key)|token|password|passwd|secret|api[_-]?key|cookie)\b[\\"' ]*[:=]\s*(?:"(?:\\.|[^"\\])*"|'[^']*'|[^\s,;}]+)`)
 	// These parts of a URL grant access on their own, so they go even when
-	// other URLs stay: a password, a signature, and a webhook address.
-	urlPassword  = regexp.MustCompile(`(?i)\b([a-z][a-z0-9+.-]*://)[^\s/@"'<>\\]*:[^\s/@"'<>\\]+@`)
-	urlSignature = regexp.MustCompile(`(?i)([?&](?:x-(?:amz|goog)-(?:signature|credential|security-token)|sig|signature)=)[^\s&"'<>\\]+`)
+	// other URLs stay: a login, a signature, and a webhook address. A login ends
+	// at the last @ before the path, because a password can hold one. The & of
+	// a URL can be escaped, as &amp; in HTML or \u0026 in JSON.
+	urlLogin     = regexp.MustCompile(`(?i)\b([a-z][a-z0-9+.-]*://)[^\s/?#"'<>\\]+@`)
+	urlSignature = regexp.MustCompile(`(?i)((?:[?&;]|\\u0026)(?:x-(?:amz|goog)-(?:signature|credential|security-token)|sig|signature)=)[^\s&"'<>\\]+`)
 	webhook      = regexp.MustCompile(`(?i)\bhttps://(?:hooks\.slack(?:-gov)?\.com/(?:services|workflows|triggers)|(?:[a-z]+\.)?discord(?:app)?\.com/api/(?:v[0-9]+/)?webhooks)/[^\s"'<>\\]+`)
 	anyURL       = regexp.MustCompile(`(?i)\b[a-z][a-z0-9+.-]*://[^\s"'<>\\]+`)
 )
@@ -106,7 +104,7 @@ func (c *cleaner) text(s string) (string, error) {
 			s = anyURL.ReplaceAllString(s, "[redacted]")
 		}
 		s = webhook.ReplaceAllString(s, "[redacted]")
-		s = urlPassword.ReplaceAllString(s, "${1}[redacted]@")
+		s = urlLogin.ReplaceAllString(s, "${1}[redacted]@")
 		s = urlSignature.ReplaceAllString(s, "${1}[redacted]")
 		s = skToken.ReplaceAllStringFunc(s, redactSKKey)
 		s = credentials.ReplaceAllString(s, "[redacted]")

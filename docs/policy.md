@@ -36,10 +36,9 @@ Every field is optional. A missing field grants nothing, except `tools`.
 | `services` | [HTTP and MCP services](catalogs.md) the agent can read from. |
 | `service_writes` | Service operations that change data. See below. |
 | `messages` | `true` gives the agent a [mailbox](messaging.md). |
-| `messages_admin` | `true` also lets it see and stop the requests of others. |
+| `messages_admin` | `true` also lets it read the messages of others, list every open request, and answer or stop any request. It needs `messages` too. |
 | `tools` | If present, the agent can call only these tools, and still needs the grant for each. `connector_capabilities` always works. |
 | `revoked`, `from`, `until` | Turns the agent off, or limits it to dates such as `2027-03-31` (UTC, inclusive). |
-| `type` | A label: `agent`, `cloud`, `console` or `system`. It has no effect. |
 
 A write needs only its `writes` entry. Add the folder to `tracks` as well if the agent
 should read it.

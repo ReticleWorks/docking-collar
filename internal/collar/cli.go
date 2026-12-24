@@ -108,10 +108,12 @@ func Run(ctx context.Context, args []string, in io.Reader, out, stderr io.Writer
 		}
 		return serveHTTP(ctx, app, *address, *remote || config.AllowRemote, stderr)
 	}
-	// Only a call can write. When a server holds the receipt store, a call can
-	// still read, and so can every other command.
+	// Only a call can write, or create the message stream. When a server holds
+	// the receipt store, a call can still read, and so can every other command.
 	openLog := audit.InspectLocal
-	if name == "call" {
+	if name != "call" {
+		config.Messaging.Provision = false
+	} else {
 		openLog = func(directory string) (*audit.Local, error) {
 			journal, err := audit.OpenLocal(directory)
 			if errors.Is(err, audit.ErrBusy) {
@@ -179,15 +181,7 @@ func serveStdio(ctx context.Context, app *application, tokenFile string, in io.R
 	for _, warning := range app.warnings() {
 		fmt.Fprintln(stderr, "collar: warning:", warning)
 	}
-	if file, ok := in.(io.Closer); ok {
-		stop := context.AfterFunc(ctx, func() { _ = file.Close() })
-		defer stop()
-	}
-	err = app.server.Stdio(ctx, in, out, token)
-	if ctx.Err() != nil {
-		return nil // a signal closed the input
-	}
-	return err
+	return app.server.Stdio(ctx, in, out, token)
 }
 
 // listenAddress refuses a reachable address without every setting that a
@@ -230,7 +224,9 @@ func serveHTTP(ctx context.Context, app *application, address string, remote boo
 	}
 	server := &http.Server{Handler: app.server, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 30 * time.Second,
 		WriteTimeout: mcp.CallTimeout + 30*time.Second, IdleTimeout: 2 * time.Minute, MaxHeaderBytes: 64 << 10}
+	stopped := make(chan struct{})
 	stop := context.AfterFunc(ctx, func() {
+		defer close(stopped)
 		timeout, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 		defer cancel()
 		_ = server.Shutdown(timeout)
@@ -245,6 +241,7 @@ func serveHTTP(ctx context.Context, app *application, address string, remote boo
 	if err := server.Serve(listener); !errors.Is(err, http.ErrServerClosed) {
 		return err
 	}
+	<-stopped // the calls in progress still use the receipt stores
 	return nil
 }
 

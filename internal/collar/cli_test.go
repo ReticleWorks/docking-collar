@@ -1,12 +1,17 @@
 package collar_test
 
 import (
+	"context"
 	"encoding/json"
+	"io"
 	"os"
 	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/ReticleWorks/docking-collar/internal/collar"
 )
 
 func TestHelpNeverActs(t *testing.T) {
@@ -53,6 +58,63 @@ func TestErrorsNameTheCause(t *testing.T) {
 	}
 	f.change(t, "policy.json", func(doc object) { doc["services"] = object{} })
 	requireFailure(t, "services", "call", "--config", f.config, "documents_list")
+}
+
+func TestPrivateFilesStayOutsideFolders(t *testing.T) {
+	const cause = "where an agent could reach it"
+	f := setup(t)
+	list := []string{"list", "--config", f.config}
+	secret := "file:" + f.path("workspace", "service.key") // it does not exist, but an agent could create it
+	missing := "file:" + f.path("workspace", "new", "service.key")
+	f.configure(t, func(doc object) { doc["messaging"] = object{"nats_url": "nats://127.0.0.1:1", "password_ref": secret} })
+	requireFailure(t, cause, list...)
+	f.configure(t, func(doc object) {
+		delete(doc, "messaging")
+		doc["mcp_services"] = []object{{"name": "remote", "url": "https://mcp.example/mcp", "token_ref": missing, "tools": object{}}}
+	})
+	requireFailure(t, cause, list...)
+	f.configure(t, func(doc object) { doc["mcp_services"] = []any{} })
+	f.catalog(t, object{"origin": "https://tasks.example", "public": false, "allow_http": false, "credential": object{"ref": secret},
+		"credential_header": "Authorization", "credential_prefix": "Bearer "}, route("get", "read", "GET", "/a", nil))
+	requireFailure(t, cause, list...)
+	f.configure(t, func(doc object) { doc["http_services"] = []any{} })
+	requireRun(t, list...)
+	if err := os.Rename(f.path("policy.json"), f.path("workspace", "policy.json")); err != nil {
+		t.Fatal(err)
+	}
+	// A disk that ignores case, as on most Macs, gives the folder a second name.
+	for _, folder := range []string{"workspace", "WORKSPACE"} {
+		if _, err := os.Stat(f.path(folder)); err != nil {
+			continue
+		}
+		f.configure(t, func(doc object) { doc["policy"] = filepath.Join(folder, "policy.json") })
+		requireFailure(t, cause, list...)
+	}
+}
+
+// A read of standard input can block for good, so a signal must not wait for it.
+func TestSignalStopsStdio(t *testing.T) {
+	f := setup(t)
+	reader, writer := io.Pipe()
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	stopped := make(chan error, 1)
+	go func() {
+		defer reader.Close()
+		stopped <- collar.Run(ctx, []string{"serve", "--config", f.config, "--stdio"}, struct{ io.Reader }{reader}, io.Discard, io.Discard)
+	}()
+	if _, err := io.WriteString(writer, "{}\n"); err != nil {
+		t.Fatalf("the server does not read its input: %v", err)
+	}
+	cancel()
+	select {
+	case err := <-stopped:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("the server did not stop")
+	}
 }
 
 func TestBearerOrder(t *testing.T) {
@@ -135,6 +197,7 @@ func TestConfigureClients(t *testing.T) {
 		stdio, http           object
 	}{
 		{"claude", ".mcp.json", `{"mcpServers":{"other":{"command":"preserved"}}}`, stdio, remote},
+		{"claude", ".claude.json", `{"history":"` + strings.Repeat("x", 2<<20) + `","mcpServers":{"other":{"command":"preserved"}}}`, stdio, remote},
 		{"vscode", "mcp-config.json", `{"mcpServers":{"other":{"command":"preserved"}}}`, with(stdio), with(remote)},
 		{"codex", "config.toml", "[mcp_servers.other]\ncommand = \"preserved\"\n", nil, nil},
 	} {

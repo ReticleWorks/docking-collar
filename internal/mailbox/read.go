@@ -50,7 +50,7 @@ func itemOf(m message, reply *outcome) *Item {
 		Action: m.Action, Created: &m.Created, Deadline: m.Deadline, Expires: m.Expires}
 	if m.Operation != "" {
 		item.Risk = "high"
-		if m.Operation == "low_risk" || m.Operation == "production_apply" {
+		if m.Operation == "low_risk" {
 			item.Risk = "low"
 		}
 	}
@@ -115,7 +115,8 @@ func openBox(records map[uint64]stored, mine func(message) bool) box {
 	return out
 }
 
-// Query selects a page of messages, newest first.
+// Query selects a page of messages: newest first, or for a wait what is new,
+// oldest first, and then the open requests from before.
 type Query struct {
 	Sent     bool
 	Status   string        // "", pending, open, acknowledged, done or rejected
@@ -131,9 +132,9 @@ type Query struct {
 type Page struct {
 	Messages []*Item `json:"messages"`
 	Notices  []*Item `json:"notices,omitempty"`
-	// NextOffset is the offset of the next page, or null at the end.
+	// NextOffset is the offset of the next page, or null at the end and for a wait.
 	NextOffset *int64 `json:"next_offset"`
-	// Cursor is the newest message this read covered.
+	// Cursor is the position from which the next wait misses nothing.
 	Cursor int64 `json:"cursor,omitempty"`
 }
 
@@ -210,7 +211,23 @@ func (b *Mailbox) page(ctx context.Context, agent string, q Query) (*Page, error
 			items = append(items, itemOfOutcome(o))
 		}
 	}
-	slices.SortFunc(items, func(a, b *Item) int { return cmp.Compare(b.ID, a.ID) })
+	if q.ForWait {
+		slices.SortFunc(items, func(a, b *Item) int { return cmp.Compare(a.ID, b.ID) })
+		// New messages go before the open requests that a wait repeats, so a
+		// backlog cannot hide them. The cursor stops at the last one that fits.
+		old := slices.IndexFunc(items, func(i *Item) bool { return i.ID > q.NewSince })
+		if old < 0 {
+			old = len(items)
+		}
+		fresh := len(items) - old
+		items = append(slices.Clone(items[old:]), items[:old]...)
+		if fresh > q.Limit {
+			last = uint64(items[q.Limit-1].ID)
+		}
+		items = items[:min(len(items), q.Limit)]
+	} else {
+		slices.SortFunc(items, func(a, b *Item) int { return cmp.Compare(b.ID, a.ID) })
+	}
 	if q.Before > 0 {
 		items = slices.DeleteFunc(items, func(i *Item) bool { return i.ID >= q.Before })
 	}

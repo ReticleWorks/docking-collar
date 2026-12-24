@@ -1,11 +1,16 @@
 package collar_test
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/nats-io/nats.go"
+	"github.com/nats-io/nats.go/jetstream"
+
+	"github.com/ReticleWorks/docking-collar/internal/mailbox"
 	"github.com/ReticleWorks/docking-collar/internal/mailbox/natstest"
 )
 
@@ -51,7 +56,7 @@ func TestRequestLifecycle(t *testing.T) {
 	}
 	f.refused(t, "already done", "agent_message_reply", object{"message_id": id, "status": "rejected", "note": "x"}, reader...)
 	outcomes := f.must(t, "agent_message_wait", object{"timeout_seconds": 5, "after": cursor}, writer...).messages()
-	if len(outcomes) != 2 || outcomes[0].(object)["state"] != "done" {
+	if len(outcomes) != 2 || outcomes[1].(object)["state"] != "done" {
 		t.Fatalf("the sender waits for: %v", outcomes)
 	}
 	progress := f.must(t, "agent_message_view", object{"request_key": "build-41"}, writer...).messages()
@@ -81,6 +86,68 @@ func TestRequestLifecycle(t *testing.T) {
 	f.refused(t, "unknown field", "agent_message_reply", object{"message_id": id, "status": "done", "note": "x", "approval_card_id": "1"}, reader...)
 	f.grant(t, "reader", object{"messages": false})
 	f.refused(t, "messages: true", "agent_message_inbox", object{}, reader...)
+}
+
+// A wait returns what is new in order, however much there is and however many
+// requests are still open.
+func TestWaitMissesNothing(t *testing.T) {
+	f, _ := messaging(t)
+	s := f.serve(t)
+	writer := []string{"--http", s.url}
+	reader := []string{"--http", s.url, "--token-file", f.reader}
+	for i := range 3 {
+		f.must(t, "agent_message_send", object{"to": "reader", "subject": fmt.Sprint("Request ", i), "body": "x"}, writer...)
+	}
+	cursor := f.must(t, "agent_message_wait", object{"timeout_seconds": 0}, reader...).field("cursor")
+	for i := range 5 {
+		f.must(t, "agent_message_send", object{"to": "reader", "kind": "answer", "subject": fmt.Sprint("Answer ", i), "body": "x"}, writer...)
+	}
+	var answers []string
+	for range 4 {
+		got := f.must(t, "agent_message_wait", object{"timeout_seconds": 0, "limit": 2, "after": cursor}, reader...)
+		cursor = got.field("cursor")
+		for _, message := range got.messages() {
+			if item := message.(object); item["kind"] == "answer" {
+				answers = append(answers, item["subject"].(string))
+			}
+		}
+	}
+	if fmt.Sprint(answers) != "[Answer 0 Answer 1 Answer 2 Answer 3 Answer 4]" {
+		t.Fatalf("the waits returned %v", answers)
+	}
+}
+
+// The stream belongs to the operator once it exists, and a check never makes it.
+func TestProvisionOnlyCreates(t *testing.T) {
+	f, _ := messaging(t)
+	var address string
+	f.configure(t, func(doc object) { address = doc["messaging"].(object)["nats_url"].(string) })
+	nc, err := nats.Connect(address)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer nc.Close()
+	js, err := jetstream.New(nc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	requireRun(t, "doctor", "--config", f.config)
+	requireRun(t, "list", "--config", f.config)
+	if _, err := js.Stream(t.Context(), mailbox.Stream); !errors.Is(err, jetstream.ErrStreamNotFound) {
+		t.Fatalf("a check created the stream: %v", err)
+	}
+	if _, err := js.CreateStream(t.Context(), jetstream.StreamConfig{Name: mailbox.Stream, Subjects: []string{"collar.>"},
+		MaxAge: 24 * time.Hour, AllowAtomicPublish: true, AllowMsgTTL: true}); err != nil {
+		t.Fatal(err)
+	}
+	f.must(t, "agent_message_send", object{"to": "reader", "subject": "x", "body": "x"})
+	stream, err := js.Stream(t.Context(), mailbox.Stream)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if age := stream.CachedInfo().Config.MaxAge; age != 24*time.Hour {
+		t.Fatalf("the maximum age is now %s", age)
+	}
 }
 
 func TestMailboxSurvivesRestart(t *testing.T) {

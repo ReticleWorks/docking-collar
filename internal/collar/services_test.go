@@ -10,6 +10,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
 )
 
 const noInput = `{"type":"object","properties":{},"additionalProperties":false}`
@@ -89,6 +90,11 @@ func TestServiceWritesNeedAnExactGrant(t *testing.T) {
 	if state := f.receipt(t, denied.string("error.action_id")); state != "REFUSED" {
 		t.Fatalf("a denied service write has the receipt state %q", state)
 	}
+	// A refused call leaves its receipt even when its arguments are invalid.
+	denied = f.refused(t, "service_writes", "tasks_create", object{"title": "A", "operation_id": ""})
+	if state := f.receipt(t, denied.string("error.action_id")); state != "REFUSED" {
+		t.Fatalf("a denied write with an empty operation_id has the receipt state %q", state)
+	}
 	sent(1)
 	f.grant(t, "writer", object{"service_writes": []string{"tasks"}})
 	create := object{"title": "A", "operation_id": "create-a"}
@@ -137,7 +143,12 @@ func TestServiceRequests(t *testing.T) {
 			_ = json.NewEncoder(w).Encode(object{"page": "https://service.example/tasks/7",
 				"signed": "https://files.example/a?X-Amz-Signature=abcdef0123456789&part=1",
 				"login":  "https://user:hunter2hunter2@db.example/x", "header": "Authorization: Bearer abcdefghijklmnop",
-				"api_key": "0123456789abcdef"})
+				"api_key": "0123456789abcdef",
+				"clone":   "git clone https://deploytoken0123456789@git.example/x.git",
+				"at":      "https://user:p@ssw0rd@db.example/x",
+				"html":    "https://files.example/a?part=1&amp;sig=htmlsignature99",
+				"json":    `{"url":"https://files.example/a?part=1\u0026sig=jsonsignature99"`,
+				"camel":   "https://files.example/a?accessToken=camelcase99"})
 		case "/away":
 			http.Redirect(w, r, other.URL, http.StatusFound)
 		default:
@@ -167,7 +178,8 @@ func TestServiceRequests(t *testing.T) {
 		if visible := got.string("page") == "https://service.example/tasks/7"; visible == all {
 			t.Errorf("redact_urls %v: page is %q", all, got.string("page"))
 		}
-		for _, secret := range []string{"abcdef0123456789", "hunter2hunter2", "abcdefghijklmnop", "0123456789abcdef"} {
+		for _, secret := range []string{"abcdef0123456789", "hunter2hunter2", "abcdefghijklmnop", "0123456789abcdef",
+			"deploytoken", "ssw0rd", "htmlsignature", "jsonsignature", "camelcase"} {
 			if strings.Contains(got.text(), secret) {
 				t.Errorf("redact_urls %v: the result holds %q", all, secret)
 			}
@@ -186,6 +198,8 @@ func TestServiceRequests(t *testing.T) {
 		{"path must", nil, route("up", "read", "GET", "/a/../b", nil)},
 		{"destructive", nil, route("remove", "write", "DELETE", "/a", nil)},
 		{"a read uses GET", nil, route("post", "read", "POST", "/a", nil)},
+		{"response_bytes must be from 1 to 16777216", object{"bounds": object{"timeout_ms": 5000, "request_bytes": 4096,
+			"response_bytes": 16<<20 + 1, "pages": 1, "requests_per_minute": 600}}, nil},
 		{"unknown field", nil, route("typo", "read", "GET", "/a", object{"efect": "read"})},
 	} {
 		full := object{"origin": web.URL}
@@ -197,6 +211,44 @@ func TestServiceRequests(t *testing.T) {
 		}
 		f.catalog(t, full, test.route)
 		requireFailure(t, test.cause, "list", "--config", f.config)
+	}
+	// Otherwise a grant for the write would cover the destructive route too.
+	second := route("save", "destructive", "POST", "/b", object{"name": "tasks_wipe"})
+	f.catalog(t, object{"origin": web.URL}, route("save", "write", "POST", "/a", nil), second)
+	requireFailure(t, `the operation "save"`, "list", "--config", f.config)
+}
+
+func TestShutdownFinishesCalls(t *testing.T) {
+	f := setup(t)
+	f.grant(t, "writer", object{"services": []string{"tasks"}, "service_writes": []string{"tasks"}})
+	started := make(chan struct{})
+	web := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		close(started)
+		time.Sleep(time.Second)
+		fmt.Fprint(w, `{"id":"7"}`)
+	}))
+	t.Cleanup(web.Close)
+	f.catalog(t, object{"origin": web.URL}, route("create", "write", "POST", "/tasks", nil))
+	s := f.serve(t)
+	type reply struct {
+		out string
+		err error
+	}
+	replied := make(chan reply, 1)
+	go func() {
+		out, err := run(t, "call", "--config", f.config, "--http", s.url, "tasks_create", "{}")
+		replied <- reply{out, err}
+	}()
+	select {
+	case <-started:
+	case got := <-replied:
+		t.Fatalf("the call did not reach the service: %v %s", got.err, got.out)
+	}
+	s.stop()
+	got := <-replied
+	var r result
+	if got.err != nil || json.Unmarshal([]byte(got.out), &r) != nil || f.receipt(t, r.string("action_id")) != "OBSERVED" {
+		t.Fatalf("a call during the shutdown: %v %s", got.err, got.out)
 	}
 }
 

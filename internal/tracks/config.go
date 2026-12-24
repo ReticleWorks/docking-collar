@@ -6,6 +6,7 @@ package tracks
 import (
 	"errors"
 	"fmt"
+	"os"
 	"path"
 	"path/filepath"
 	"slices"
@@ -49,38 +50,62 @@ func validateTracks(configs []TrackConfig) (map[string]TrackConfig, error) {
 
 // ValidateAuditDirectory keeps receipts outside every folder an agent can see.
 func ValidateAuditDirectory(directory string, configs []TrackConfig) error {
-	audit, err := filepath.EvalSymlinks(directory)
-	if err != nil {
-		return fmt.Errorf("audit_dir: %w", err)
-	}
 	for _, cfg := range configs {
-		root, err := filepath.EvalSymlinks(cfg.Root)
-		if err != nil {
-			return fmt.Errorf("folder %q: %w", cfg.Name, err)
+		inRoot, rootErr := inside(directory, cfg.Root)
+		inAudit, auditErr := inside(cfg.Root, directory)
+		if err := errors.Join(rootErr, auditErr); err != nil {
+			return fmt.Errorf("folder %q or its audit_dir: %w", cfg.Name, err)
 		}
-		insideRoot, rootErr := filepath.Rel(root, audit)
-		insideAudit, auditErr := filepath.Rel(audit, root)
-		if rootErr != nil || auditErr != nil || filepath.IsLocal(insideRoot) || filepath.IsLocal(insideAudit) {
+		if inRoot || inAudit {
 			return errors.New("audit_dir must be outside every folder, and no folder may be inside it")
 		}
 	}
 	return nil
 }
 
-// Holding names the folder that contains a file, or returns "".
-func Holding(file string, configs []TrackConfig) string {
-	directory, err := filepath.EvalSymlinks(filepath.Dir(file))
-	if file == "" || err != nil {
-		return "" // a missing file is reported when it is read
+// Holding names the folder that contains a file, or returns "". The file need
+// not exist: an agent could create a missing one.
+func Holding(file string, configs []TrackConfig) (string, error) {
+	if file == "" {
+		return "", nil
 	}
 	for _, cfg := range configs {
-		root, err := filepath.EvalSymlinks(cfg.Root)
+		held, err := inside(filepath.Dir(file), cfg.Root)
 		if err != nil {
-			continue
+			return "", fmt.Errorf("folder %q: %w", cfg.Name, err)
 		}
-		if inside, err := filepath.Rel(root, directory); err == nil && filepath.IsLocal(inside) {
-			return cfg.Name
+		if held {
+			return cfg.Name, nil
 		}
 	}
-	return ""
+	return "", nil
+}
+
+// inside reports whether a directory is root or lies below it. It compares the
+// directories themselves, because a disk that ignores case gives one directory
+// several names.
+func inside(directory, root string) (bool, error) {
+	target, err := os.Stat(root)
+	if err != nil {
+		return false, err
+	}
+	resolved, err := filepath.EvalSymlinks(directory)
+	for errors.Is(err, os.ErrNotExist) && directory != filepath.Dir(directory) {
+		directory = filepath.Dir(directory)
+		resolved, err = filepath.EvalSymlinks(directory)
+	}
+	if err != nil {
+		return false, err
+	}
+	for {
+		info, err := os.Stat(resolved)
+		if err != nil || os.SameFile(info, target) {
+			return err == nil, err
+		}
+		parent := filepath.Dir(resolved)
+		if parent == resolved {
+			return false, nil
+		}
+		resolved = parent
+	}
 }

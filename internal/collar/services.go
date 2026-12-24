@@ -30,7 +30,7 @@ func serviceCallOf(ctx context.Context) *serviceCall {
 // serviceJournal keeps the receipt of the write in the context.
 type serviceJournal struct{}
 
-func (serviceJournal) Reserve(ctx context.Context, _ specengine.Intent, _ string) (bool, error) {
+func (serviceJournal) Reserve(ctx context.Context) (bool, error) {
 	err := serviceCallOf(ctx).write.reserve(ctx)
 	if errors.Is(err, errRepeated) {
 		return false, nil
@@ -38,7 +38,7 @@ func (serviceJournal) Reserve(ctx context.Context, _ specengine.Intent, _ string
 	return err == nil, err
 }
 
-func (serviceJournal) Finish(ctx context.Context, _ specengine.Intent, _ string, outcome audit.Outcome) error {
+func (serviceJournal) Finish(ctx context.Context, outcome audit.Outcome) error {
 	return serviceCallOf(ctx).write.finish(ctx, outcome)
 }
 
@@ -57,13 +57,18 @@ func (a *application) registerHTTPServices(context.Context) error {
 	var catalogs []specengine.Catalog
 	writes := false
 	for _, file := range a.config.HTTPServices {
-		raw, err := readConfigFile(file)
+		raw, err := readConfigFile(file, configLimit)
 		if err != nil {
 			return fmt.Errorf("http_services: %s: %w", file, err)
 		}
 		catalog, err := specengine.DecodeCatalog(raw)
 		if err != nil {
 			return fmt.Errorf("http_services: %s: %w", file, err)
+		}
+		if credential := catalog.Provider.Credential; credential != nil {
+			if err := a.outside(secretFile(credential.Ref)); err != nil {
+				return fmt.Errorf("http_services: %s: %w", file, err)
+			}
 		}
 		for _, route := range catalog.Routes {
 			writes = writes || route.Effect != specengine.Read
@@ -106,14 +111,12 @@ func (a *application) registerHTTPServices(context.Context) error {
 			Allow:       func(p authority.Principal) bool { return serviceGrant(p, service, route) == nil },
 			Denied: func(_ context.Context, call mcp.NativeCall) string {
 				if !readOnly {
-					if w, _, err := newWrite(call, journal, route.Name); err == nil {
-						w.denied(call)
-					}
+					a.denied(call, journal, route.Name)
 				}
 				return errorText(serviceGrant(call.Principal, service, route))
 			},
 			Handle: func(ctx context.Context, call mcp.NativeCall) mcp.NativeResult {
-				return runService(ctx, engine, journal, name, route, call)
+				return a.runService(ctx, engine, journal, name, route, call)
 			},
 		}); err != nil {
 			return err
@@ -140,18 +143,17 @@ func serviceSchema(route specengine.RouteSpec) (json.RawMessage, error) {
 	return json.Marshal(schema)
 }
 
-func runService(ctx context.Context, engine *specengine.Engine, journal *audit.Local, name string, route specengine.RouteSpec, call mcp.NativeCall) mcp.NativeResult {
+func (a *application) runService(ctx context.Context, engine *specengine.Engine, journal *audit.Local, name string, route specengine.RouteSpec, call mcp.NativeCall) mcp.NativeResult {
 	current := &serviceCall{NativeCall: call}
 	id, args := call.ActionID, call.Arguments
 	if route.Effect != specengine.Read {
-		w, rest, err := newWrite(call, journal, route.Name)
+		w, rest, err := a.newWrite(call, journal, route.Name)
 		if err != nil {
 			return invalid(id, err)
 		}
 		current.write, id, args = w, w.receipt.ID, rest
 	}
-	value, err := engine.Invoke(context.WithValue(ctx, serviceCallKey{}, current), name,
-		specengine.Call{Caller: call.Principal.Identity, ID: id, Arguments: args})
+	value, err := engine.Invoke(context.WithValue(ctx, serviceCallKey{}, current), name, args)
 	if err == nil {
 		if current.write != nil {
 			return mcp.NativeResult{Value: map[string]any{"action_id": id, "result": value}, External: true, ResultTool: route.Name}
@@ -173,7 +175,7 @@ func runService(ctx context.Context, engine *specengine.Engine, journal *audit.L
 			fmt.Sprintf("The service rejected the request with HTTP status %d. It reported no change.", status.Status))
 	}
 	if errors.Is(err, specengine.ErrDenied) {
-		current.write.denied(call)
+		a.denied(call, journal, route.Name)
 		return refused(call.ActionID, "The grant changed during the call.")
 	}
 	return localFailure(id, err)

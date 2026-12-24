@@ -113,14 +113,12 @@ func (a *application) registerFiles(context.Context) error {
 					return "Tool unavailable to this agent. Use describe_tool to list the tools it can call."
 				}
 				if target.Write {
-					if w, _, err := newWrite(call, journals[target.Track], canonical); err == nil {
-						w.denied(call)
-					}
+					a.denied(call, journals[target.Track], canonical)
 				}
 				return errorText(fileGrant(call.Principal, target.Track, target.Write))
 			},
 			Handle: func(ctx context.Context, call mcp.NativeCall) mcp.NativeResult {
-				return runFile(ctx, engine, journals, name, call)
+				return a.runFile(ctx, engine, journals, name, call)
 			},
 		}); err != nil {
 			return err
@@ -129,12 +127,12 @@ func (a *application) registerFiles(context.Context) error {
 	return nil
 }
 
-func runFile(ctx context.Context, engine *tracks.Engine, journals map[string]*audit.Local, name string, call mcp.NativeCall) mcp.NativeResult {
+func (a *application) runFile(ctx context.Context, engine *tracks.Engine, journals map[string]*audit.Local, name string, call mcp.NativeCall) mcp.NativeResult {
 	canonical, target, known := engine.Resolve(name, call.Arguments)
 	current := &fileCall{NativeCall: call}
 	id, args := call.ActionID, call.Arguments
 	if known && target.Write {
-		w, rest, err := newWrite(call, journals[target.Track], canonical)
+		w, rest, err := a.newWrite(call, journals[target.Track], canonical)
 		if err != nil {
 			return invalid(id, err)
 		}
@@ -145,7 +143,7 @@ func runFile(ctx context.Context, engine *tracks.Engine, journals map[string]*au
 		return unknown(id)
 	}
 	if err != nil {
-		return fileFailure(ctx, current, id, err)
+		return a.fileFailure(ctx, current, id, err)
 	}
 	if current.write != nil {
 		return mcp.NativeResult{Value: map[string]any{"action_id": id, "result": value}}
@@ -159,7 +157,7 @@ func runFile(ctx context.Context, engine *tracks.Engine, journals map[string]*au
 	return mcp.NativeResult{Value: value, External: true, ResultTool: canonical}
 }
 
-func fileFailure(ctx context.Context, call *fileCall, id string, err error) mcp.NativeResult {
+func (a *application) fileFailure(ctx context.Context, call *fileCall, id string, err error) mcp.NativeResult {
 	if call.write != nil {
 		if result, settled := call.write.settle(ctx, call.NativeCall); settled {
 			return result
@@ -168,7 +166,7 @@ func fileFailure(ctx context.Context, call *fileCall, id string, err error) mcp.
 	var missing denial
 	if errors.As(err, &missing) {
 		if call.write != nil && !call.write.started {
-			call.write.denied(call.NativeCall)
+			a.denied(call.NativeCall, call.write.journal, call.write.receipt.Tool)
 			id = call.ActionID
 		}
 		return refused(id, string(missing))

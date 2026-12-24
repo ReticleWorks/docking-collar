@@ -26,10 +26,9 @@ const (
 	Destructive Effect = "destructive"
 )
 
-// Credential names where the service key is read from. Caller is a free label.
+// Credential names where the service key is read from.
 type Credential struct {
-	Caller string `json:"caller,omitempty"`
-	Ref    string `json:"ref"`
+	Ref string `json:"ref"`
 }
 
 type Bounds struct {
@@ -51,7 +50,6 @@ type Fanout struct {
 type RouteSpec struct {
 	Name        string            `json:"name"`
 	Aliases     []string          `json:"aliases,omitempty"`
-	Provider    string            `json:"provider,omitempty"`
 	Operation   string            `json:"operation"`
 	Description string            `json:"description"`
 	Effect      Effect            `json:"effect"`
@@ -67,11 +65,6 @@ type RouteSpec struct {
 	Profiles    []string          `json:"profiles,omitempty"`
 	Pagination  string            `json:"pagination,omitempty"`
 	Fanout      *Fanout           `json:"fanout,omitempty"`
-
-	// Earlier catalogs carry these two fields. Only the values that change
-	// nothing are accepted.
-	Projector string            `json:"projector,omitempty"`
-	Resources map[string]string `json:"resources,omitempty"`
 }
 
 type ProviderSpec struct {
@@ -131,7 +124,7 @@ func (b Bounds) validate() error {
 	}{
 		{"timeout_ms", int64(b.TimeoutMillis), 60000},
 		{"request_bytes", int64(b.RequestBytes), 16 << 20},
-		{"response_bytes", b.ResponseBytes, 32 << 20},
+		{"response_bytes", b.ResponseBytes, 16 << 20},
 		{"pages", int64(b.Pages), 100},
 		{"requests_per_minute", int64(b.RequestsPerMinute), 6000},
 	} {
@@ -181,7 +174,7 @@ func (p ProviderSpec) validate(validRef func(string) bool) error {
 	return nil
 }
 
-func (s *RouteSpec) validate(provider ProviderSpec) error {
+func (s *RouteSpec) validate() error {
 	if err := s.Schema.compile(); err != nil {
 		return fmt.Errorf("input_schema: %w", err)
 	}
@@ -190,12 +183,6 @@ func (s *RouteSpec) validate(provider ProviderSpec) error {
 	}
 	if !namePattern.MatchString(s.Name) || !namePattern.MatchString(s.Operation) || s.Description == "" {
 		return errors.New("name and operation must be lowercase names, and description must not be empty")
-	}
-	if s.Provider != "" && s.Provider != provider.ID {
-		return fmt.Errorf("provider must be %q", provider.ID)
-	}
-	if s.Projector != "" && s.Projector != "verified" || len(s.Resources) != 0 {
-		return errors.New(`projector accepts only "verified" and resources only {}`)
 	}
 	if !validPath(s.Path) {
 		return errors.New("path must start with / and contain no empty, . or .. segment, %, ? or #")

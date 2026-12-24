@@ -190,7 +190,7 @@ func updateConfig(out io.Writer, path string, remove bool,
 	if syscall.Flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB) != nil {
 		return errors.New("another program is editing files in " + filepath.Dir(path))
 	}
-	original, err := readConfigFile(path)
+	original, err := readConfigFile(path, clientLimit)
 	exists := err == nil
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return fmt.Errorf("%s: %w", path, err)
@@ -218,7 +218,7 @@ func updateConfig(out io.Writer, path string, remove bool,
 	if err != nil {
 		return err
 	}
-	current, err := readConfigFile(path)
+	current, err := readConfigFile(path, clientLimit)
 	if err != nil || !bytes.Equal(original, current) {
 		return errors.New("the file changed during the update; run the command again")
 	}

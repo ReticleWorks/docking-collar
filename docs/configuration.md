@@ -65,8 +65,9 @@ Limits: a text page is 256 KiB by default and 3 MiB at most, and a written file 
 at most 64 MiB. A single message to the server is at most 1 MiB, so one `upload_file`
 call holds about 750 KB.
 
-Do not share a folder that contains `collar.json`, `policy.json`, a catalog, a key or
-an `audit_dir`. The server refuses to start when you do.
+Do not share a folder that contains `collar.json`, `policy.json`, a catalog, a key, the
+file of a [secret reference](#secrets) or an `audit_dir`. The server refuses to start
+when you do.
 
 ## Secrets
 
@@ -78,7 +79,7 @@ A field whose name ends in `ref` says where to read a secret:
 
 Never write the secret itself in a configuration or catalog file. The server reads it
 when it is needed and removes it from every result. It also removes common credential
-formats, private keys, passwords in URLs, signatures of signed URLs, and Slack and
+formats, private keys, logins in URLs, signatures of signed URLs, and Slack and
 Discord webhook addresses. `redact_urls` does not change that.
 
 An MCP client usually starts a stdio server without your shell's variables. Set the

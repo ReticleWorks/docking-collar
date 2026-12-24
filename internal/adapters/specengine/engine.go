@@ -2,8 +2,6 @@ package specengine
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -18,29 +16,19 @@ import (
 	"github.com/ReticleWorks/docking-collar/internal/audit"
 )
 
-// Intent is one validated call: who asks for which operation with what.
+// Intent is one validated call: which operation with what.
 type Intent struct {
-	Caller    string
-	Route     string
 	Provider  string
 	Operation string
 	Effect    Effect
-	Digest    string
 	arguments map[string]any
 }
 
-// Call is one tool call. ID names its receipt.
-type Call struct {
-	Caller    string
-	ID        string
-	Arguments json.RawMessage
-}
-
-// Journal keeps the receipts of writes. Reserve is false when the ID already
-// has a receipt, which never authorizes another request.
+// Journal keeps the receipt of the write that the context carries. Reserve is
+// false when it already has one, which never authorizes another request.
 type Journal interface {
-	Reserve(ctx context.Context, intent Intent, id string) (bool, error)
-	Finish(ctx context.Context, intent Intent, id string, outcome audit.Outcome) error
+	Reserve(ctx context.Context) (bool, error)
+	Finish(ctx context.Context, outcome audit.Outcome) error
 }
 
 type Dependencies struct {
@@ -111,10 +99,16 @@ func Compile(catalogs []Catalog, deps Dependencies) (*Engine, error) {
 			return nil, fmt.Errorf("provider %q: %w", spec.ID, err)
 		}
 		p := &provider{spec: spec, endpoint: endpoint}
+		operations := map[string]bool{}
 		for _, routeSpec := range catalog.Routes {
-			if err := routeSpec.validate(spec); err != nil {
+			if err := routeSpec.validate(); err != nil {
 				return nil, fmt.Errorf("route %q: %w", routeSpec.Name, err)
 			}
+			// A grant names an operation, so one name must mean one thing.
+			if operations[routeSpec.Operation] {
+				return nil, fmt.Errorf("two routes of provider %q have the operation %q", spec.ID, routeSpec.Operation)
+			}
+			operations[routeSpec.Operation] = true
 			r := &route{spec: routeSpec, provider: p}
 			for _, name := range append([]string{routeSpec.Name}, routeSpec.Aliases...) {
 				if !namePattern.MatchString(name) || e.routes[name] != nil {
@@ -145,12 +139,12 @@ func (e *Engine) Route(name string) (provider string, spec RouteSpec) {
 
 // Invoke validates and sends one call. A write reserves its receipt first and
 // records the outcome afterwards.
-func (e *Engine) Invoke(ctx context.Context, name string, call Call) (json.RawMessage, error) {
+func (e *Engine) Invoke(ctx context.Context, name string, arguments json.RawMessage) (json.RawMessage, error) {
 	r := e.routes[name]
 	bounds := r.provider.spec.Bounds
 	ctx, cancel := context.WithTimeout(ctx, bounds.timeout())
 	defer cancel()
-	intent, err := r.intent(call)
+	intent, err := r.intent(arguments)
 	if err != nil {
 		return nil, err
 	}
@@ -179,7 +173,7 @@ func (e *Engine) Invoke(ctx context.Context, name string, call Call) (json.RawMe
 	if r.spec.Effect == Read {
 		value, err = e.read(ctx, r, intent, paths, req)
 	} else {
-		value, err = e.write(ctx, r, intent, call.ID, paths[0], req)
+		value, err = e.write(ctx, r, paths[0], req)
 	}
 	if err != nil {
 		return nil, err
@@ -219,11 +213,11 @@ func (e *Engine) read(ctx context.Context, r *route, intent Intent, paths []stri
 	return strings.Join(texts, r.spec.Fanout.Join), nil
 }
 
-func (e *Engine) write(ctx context.Context, r *route, intent Intent, id, pathname string, req wireRequest) (value any, err error) {
+func (e *Engine) write(ctx context.Context, r *route, pathname string, req wireRequest) (value any, err error) {
 	if !r.provider.budget.take(r.provider.spec.Bounds.RequestsPerMinute) {
 		return nil, ErrRate
 	}
-	started, err := e.deps.Journal.Reserve(ctx, intent, id)
+	started, err := e.deps.Journal.Reserve(ctx)
 	if err != nil {
 		return nil, ErrDenied // no receipt, no request
 	}
@@ -235,7 +229,7 @@ func (e *Engine) write(ctx context.Context, r *route, intent Intent, id, pathnam
 	defer func() {
 		final, stop := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Second)
 		defer stop()
-		if e.deps.Journal.Finish(final, intent, id, outcome) != nil || outcome == audit.Unknown {
+		if e.deps.Journal.Finish(final, outcome) != nil || outcome == audit.Unknown {
 			value, err = nil, ErrUnknown
 		}
 	}()
@@ -250,11 +244,11 @@ func (e *Engine) write(ctx context.Context, r *route, intent Intent, id, pathnam
 	return value, err
 }
 
-func (r *route) intent(call Call) (Intent, error) {
-	if len(call.Arguments) > r.provider.spec.Bounds.RequestBytes || !UniqueJSON(call.Arguments) {
+func (r *route) intent(arguments json.RawMessage) (Intent, error) {
+	if len(arguments) > r.provider.spec.Bounds.RequestBytes || !UniqueJSON(arguments) {
 		return Intent{}, ErrInput
 	}
-	value, err := DecodeJSON(call.Arguments)
+	value, err := DecodeJSON(arguments)
 	if err != nil || !r.spec.Schema.accepts(value) {
 		return Intent{}, ErrInput
 	}
@@ -264,21 +258,7 @@ func (r *route) intent(call Call) (Intent, error) {
 			args[key], _ = DecodeJSON(child.Default)
 		}
 	}
-	return Intent{
-		Caller: call.Caller, Route: r.spec.Name, Provider: r.provider.spec.ID, Operation: r.spec.Operation,
-		Effect: r.spec.Effect, Digest: Digest(r.provider.spec.ID, r.spec.Operation, args), arguments: args,
-	}, nil
-}
-
-// Digest hashes a deterministic JSON encoding, which keeps field boundaries and
-// types, so two different calls cannot share a digest.
-func Digest(parts ...any) string {
-	raw, err := json.Marshal(parts)
-	if err != nil {
-		panic(err) // every part is a string or decoded JSON
-	}
-	sum := sha256.Sum256(raw)
-	return hex.EncodeToString(sum[:])
+	return Intent{Provider: r.provider.spec.ID, Operation: r.spec.Operation, Effect: r.spec.Effect, arguments: args}, nil
 }
 
 func mapped(mapping map[string]string, args map[string]any) map[string]any {

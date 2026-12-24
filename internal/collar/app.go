@@ -27,6 +27,7 @@ type application struct {
 	server   *mcp.Server
 	secrets  local.Source
 	redact   *redact.Registry
+	log      io.Writer
 	openLog  func(string) (*audit.Local, error)
 	journals map[string]*audit.Local
 	services []string
@@ -36,7 +37,7 @@ type application struct {
 // open builds the server. openLog decides whether it owns the receipt stores.
 func open(ctx context.Context, config Config, openLog func(string) (*audit.Local, error), log io.Writer) (*application, error) {
 	app := &application{config: config, policy: authority.NewStore(config.Policy), redact: redact.New(config.RedactURLs),
-		openLog: openLog, journals: map[string]*audit.Local{}}
+		log: log, openLog: openLog, journals: map[string]*audit.Local{}}
 	if _, err := app.policy.Current(); err != nil {
 		return nil, err
 	}
@@ -67,13 +68,33 @@ func (a *application) separate() error {
 	if err := tracks.ValidateAuditDirectory(a.config.AuditDir, folders); err != nil {
 		return err
 	}
-	private := append([]string{a.config.file, a.config.Policy, a.config.BearerFile}, a.config.HTTPServices...)
-	for _, file := range private {
-		if folder := tracks.Holding(file, folders); folder != "" {
+	private := append([]string{a.config.file, a.config.Policy, a.config.BearerFile, secretFile(a.config.Messaging.PasswordRef)}, a.config.HTTPServices...)
+	for _, service := range a.config.MCPServices {
+		private = append(private, secretFile(service.TokenRef))
+	}
+	return a.outside(private...)
+}
+
+// outside refuses a file that lies in a folder.
+func (a *application) outside(files ...string) error {
+	for _, file := range files {
+		folder, err := tracks.Holding(file, a.config.folders())
+		if err != nil {
+			return err
+		}
+		if folder != "" {
 			return fmt.Errorf("%s is inside the folder %q, where an agent could reach it; move it out", file, folder)
 		}
 	}
 	return nil
+}
+
+// secretFile is the file that a secret reference names, or "".
+func secretFile(ref string) string {
+	if file, ok := strings.CutPrefix(ref, "file:"); ok {
+		return file
+	}
+	return ""
 }
 
 func (a *application) close() {

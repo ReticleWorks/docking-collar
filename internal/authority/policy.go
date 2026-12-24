@@ -4,7 +4,6 @@ package authority
 
 import (
 	"bytes"
-	"crypto/sha1"
 	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/hex"
@@ -36,7 +35,6 @@ var serviceGrant = regexp.MustCompile("^[a-z][a-z0-9_-]{0,127}(/[a-z][a-z0-9_-]{
 // Row is one agent's grants. Every omitted field grants nothing, except Tools:
 // omitting it leaves the other grants unfiltered.
 type Row struct {
-	Type          string                  `json:"type"`
 	Revoked       bool                    `json:"revoked"`
 	From          string                  `json:"from"`
 	Until         string                  `json:"until"`
@@ -108,9 +106,6 @@ const (
 )
 
 type Policy struct {
-	// Revision identifies the exact policy bytes in force.
-	Revision string `json:"-"`
-
 	Rows    map[string]Row      `json:"agents"`
 	Keys    map[string]Key      `json:"keys"`
 	Aliases map[string]string   `json:"aliases"`
@@ -207,8 +202,6 @@ func Load(filename string) (*Policy, error) {
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrPolicy, err)
 	}
-	sum := sha1.Sum(data)
-	policy.Revision = hex.EncodeToString(sum[:])
 	return policy, nil
 }
 
@@ -299,9 +292,6 @@ func parsePolicy(data []byte) (*Policy, error) {
 }
 
 func (r Row) validate() error {
-	if !slices.Contains([]string{"", "agent", "cloud", "console", "system"}, r.Type) {
-		return errors.New("type must be agent, cloud, console or system")
-	}
 	if err := validPeriod(r.From, r.Until); err != nil {
 		return err
 	}

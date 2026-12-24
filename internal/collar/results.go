@@ -2,6 +2,8 @@ package collar
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -43,6 +45,7 @@ const maxOperationID = 160
 
 // write is one attempted change and its receipt.
 type write struct {
+	app     *application
 	journal *audit.Local
 	receipt audit.Receipt
 	// started reports that this call reserved the receipt.
@@ -55,7 +58,7 @@ var errRepeated = errors.New("the operation_id already has a receipt")
 
 // newWrite takes operation_id out of the arguments. A repeat of the same call
 // with the same operation_id finds the first receipt instead of running again.
-func newWrite(call mcp.NativeCall, journal *audit.Local, tool string) (*write, json.RawMessage, error) {
+func (a *application) newWrite(call mcp.NativeCall, journal *audit.Local, tool string) (*write, json.RawMessage, error) {
 	if !specengine.UniqueJSON(call.Arguments) {
 		return nil, nil, errors.New("the arguments must be one JSON object without repeated fields")
 	}
@@ -69,16 +72,27 @@ func newWrite(call mcp.NativeCall, journal *audit.Local, tool string) (*write, j
 		if json.Unmarshal(raw, &operation) != nil || operation == "" || len(operation) > maxOperationID {
 			return nil, nil, fmt.Errorf("operation_id must be a string of 1 to %d bytes", maxOperationID)
 		}
-		id = specengine.Digest(call.Principal.Identity, operation)
+		id = digest(call.Principal.Identity, operation)
 		delete(args, "operation_id")
 	}
 	raw, err := json.Marshal(args)
 	if err != nil {
 		return nil, nil, err
 	}
-	w := &write{journal: journal, receipt: audit.Receipt{ID: id, Actor: call.Principal.Identity, Tool: tool,
-		Digest: specengine.Digest(tool, args)}}
+	w := &write{app: a, journal: journal, receipt: audit.Receipt{ID: id, Actor: call.Principal.Identity, Tool: tool,
+		Digest: digest(tool, args)}}
 	return w, raw, nil
+}
+
+// digest hashes a deterministic JSON encoding, which keeps field boundaries and
+// types, so two different calls cannot share a digest.
+func digest(parts ...any) string {
+	raw, err := json.Marshal(parts)
+	if err != nil {
+		panic(err) // every part is a string or decoded JSON
+	}
+	sum := sha256.Sum256(raw)
+	return hex.EncodeToString(sum[:])
 }
 
 func (w *write) reserve(ctx context.Context) error {
@@ -91,15 +105,26 @@ func (w *write) reserve(ctx context.Context) error {
 }
 
 func (w *write) finish(ctx context.Context, state audit.Outcome) error {
-	return w.journal.Finish(context.WithoutCancel(ctx), w.receipt, state)
+	err := w.journal.Finish(context.WithoutCancel(ctx), w.receipt, state)
+	if err != nil {
+		w.app.unsaved(w.receipt, err)
+	}
+	return err
 }
 
 // denied records a refused write under the ID that the caller sees. It keeps an
-// operation_id free, so the call can be repeated after the policy changes.
-func (w *write) denied(call mcp.NativeCall) {
-	receipt := w.receipt
-	receipt.ID = call.ActionID
-	_ = w.journal.Deny(receipt) // the refusal stands even when its record cannot be saved
+// operation_id free, so the call can be repeated after the policy changes. It
+// hashes the arguments as they came, because they may be invalid too.
+func (a *application) denied(call mcp.NativeCall, journal *audit.Local, tool string) {
+	receipt := audit.Receipt{ID: call.ActionID, Actor: call.Principal.Identity, Tool: tool, Digest: digest(tool, string(call.Arguments))}
+	if err := journal.Deny(receipt); err != nil {
+		a.unsaved(receipt, err) // the refusal stands
+	}
+}
+
+// unsaved tells the operator that the store lacks a receipt.
+func (a *application) unsaved(receipt audit.Receipt, err error) {
+	fmt.Fprintf(a.log, "collar: the receipt %s of %s by agent %q was not saved: %v\n", receipt.ID, receipt.Tool, receipt.Actor, err)
 }
 
 // settle reports a failed write from its receipt. It returns false when the
@@ -116,6 +141,7 @@ func (w *write) settle(ctx context.Context, call mcp.NativeCall) (mcp.NativeResu
 		case errors.Is(w.failure, audit.ErrFull):
 			return refused(id, "The receipt store is full. Set audit_dir to a new folder, or move the old receipts away while no server runs."), true
 		}
+		w.app.unsaved(w.receipt, w.failure)
 		return refused(id, "No receipt could be saved, so the write was not started. The receipt store needs attention."), true
 	}
 	stored, found, err := w.journal.Query(context.WithoutCancel(ctx), w.receipt.Actor, id)
