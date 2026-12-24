@@ -1,0 +1,106 @@
+{
+  "provider": {
+    "id": "hackernews",
+    "origin": "https://hacker-news.firebaseio.com",
+    "public": true,
+    "bounds": {
+      "timeout_ms": 20000,
+      "request_bytes": 16384,
+      "response_bytes": 1048576,
+      "pages": 1,
+      "requests_per_minute": 120
+    }
+  },
+  "routes": [
+    {
+      "name": "hackernews_list_top",
+      "operation": "list_top",
+      "description": "List the IDs of the top stories in ranked order. Read them with hackernews_get_items.",
+      "effect": "read",
+      "method": "GET",
+      "path": "/v0/topstories/.json",
+      "query": {"orderBy": "order", "limitToFirst": "limit"},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "order": {"type": "string", "minLength": 1, "maxLength": 6, "enum": ["\"$key\""], "default": "\"$key\""},
+          "limit": {"type": "integer", "minimum": 1, "maximum": 50, "default": 15}
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "hackernews_list_new",
+      "operation": "list_new",
+      "description": "List the IDs of the newest stories.",
+      "effect": "read",
+      "method": "GET",
+      "path": "/v0/newstories/.json",
+      "query": {"orderBy": "order", "limitToFirst": "limit"},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "order": {"type": "string", "minLength": 1, "maxLength": 6, "enum": ["\"$key\""], "default": "\"$key\""},
+          "limit": {"type": "integer", "minimum": 1, "maximum": 50, "default": 15}
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "hackernews_list_ask",
+      "operation": "list_ask",
+      "description": "List the IDs of current Ask HN stories.",
+      "effect": "read",
+      "method": "GET",
+      "path": "/v0/askstories/.json",
+      "query": {"orderBy": "order", "limitToFirst": "limit"},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "order": {"type": "string", "minLength": 1, "maxLength": 6, "enum": ["\"$key\""], "default": "\"$key\""},
+          "limit": {"type": "integer", "minimum": 1, "maximum": 50, "default": 15}
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "hackernews_list_show",
+      "operation": "list_show",
+      "description": "List the IDs of current Show HN stories.",
+      "effect": "read",
+      "method": "GET",
+      "path": "/v0/showstories/.json",
+      "query": {"orderBy": "order", "limitToFirst": "limit"},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "order": {"type": "string", "minLength": 1, "maxLength": 6, "enum": ["\"$key\""], "default": "\"$key\""},
+          "limit": {"type": "integer", "minimum": 1, "maximum": 50, "default": 15}
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "hackernews_get_items",
+      "operation": "get_items",
+      "description": "Read up to 20 stories, comments or polls by ID. The kids field holds reply IDs.",
+      "effect": "read",
+      "method": "GET",
+      "path": "/v0/item/{id}/.json",
+      "fanout": {"source": "ids", "parameter": "id", "max_items": 20},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "ids": {
+            "type": "array",
+            "items": {"type": "string", "minLength": 1, "maxLength": 12, "pattern": "^[0-9]+$"},
+            "minItems": 1,
+            "maxItems": 20
+          }
+        },
+        "required": ["ids"],
+        "additionalProperties": false
+      }
+    }
+  ]
+}

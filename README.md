@@ -100,6 +100,14 @@ collar call github_get_repository '{"owner":"golang","repo":"go"}'
 The agent can now read about a repository and save notes on it, through one
 connection. [Catalogs](docs/catalogs.md) explains credentials and writes.
 
+**Or start from a pack.** There are [24 starter packs](packs/README.md): 11 read & write
+(such as GitHub, Notion, Jira, Asana and Obsidian), 8 read-only indexes, and 5 workspace
+& workflow packs. From a checkout, with `jq` and `openssl` installed:
+
+```sh
+packs/install.sh github my-collar
+```
+
 ## Connect an agent
 
 `collar configure` prints the entry for a client. With `--apply` it adds the entry
@@ -124,6 +132,8 @@ Restart the client. Claude Code asks you to approve a new project server. Then t
 
 Any other client that runs a local MCP server works too. Its command is
 `collar serve --stdio --config /path/to/my-collar/collar.json`.
+[Connecting agents](docs/connecting-agents.md) covers more than 20 clients, with
+[starter files](clients) to copy.
 
 **Several agents at once.** Stdio clients can run side by side. To share one server
 instead, start it over HTTP and connect each client with its own key in
@@ -165,6 +175,8 @@ what services return.
 
 ## Documentation
 
+- [Connecting agents](docs/connecting-agents.md): local, web and cloud agents, scripts and bots
+- [Packs](packs/README.md): 24 starter packs for services and ways of working
 - [Configuration](docs/configuration.md): every field of `collar.json`
 - [Policy](docs/policy.md): agents, keys and grants
 - [Catalogs](docs/catalogs.md): HTTP and MCP services, credentials and writes

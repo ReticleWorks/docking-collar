@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "docking_collar": {
+      "url": "http://127.0.0.1:8787/connector/mcp",
+      "headers": {"Authorization": "Bearer ${env:COLLAR_BEARER}"}
+    }
+  }
+}

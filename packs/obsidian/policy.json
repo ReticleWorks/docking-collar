@@ -1,0 +1,9 @@
+{
+  "agents": {
+    "writer": {
+      "tracks": ["vault"],
+      "exclude_paths": ["vault/.obsidian", "vault/.trash"],
+      "writes": ["vault/Daily", "vault/Drafts"]
+    }
+  }
+}

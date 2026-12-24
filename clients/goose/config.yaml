@@ -1,0 +1,8 @@
+extensions:
+  docking_collar:
+    type: stdio
+    name: docking_collar
+    enabled: true
+    cmd: /path/to/collar
+    args: ["serve", "--stdio", "--config", "/path/to/my-collar/collar.json"]
+    timeout: 300

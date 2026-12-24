@@ -1,0 +1,6 @@
+{
+  "agents": {
+    "writer": {"tracks": ["workspace", "documents"], "writes": ["workspace"], "messages": true},
+    "reader": {"tracks": ["workspace", "documents"], "writes": ["workspace/reviews"], "messages": true}
+  }
+}

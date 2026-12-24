@@ -3,6 +3,19 @@
 This project uses [semantic versioning](https://semver.org/). Until 1.0, a minor
 version can change the configuration.
 
+## 0.3.0
+
+### Added
+
+- 24 starter [packs](packs): 11 read and write, 8 are read-only indexes, and 5 set up a
+  workspace or a workflow. `packs/install.sh` adds one to a configuration. Writes stay off
+  until the policy grants them.
+- [Connecting agents](docs/connecting-agents.md), a guide for local, web and cloud agents,
+  scripts and bots, with starter files in [clients](clients).
+
+No pack write has been run against a real service yet. The [pack list](packs/README.md)
+says what was checked for each one.
+
 ## 0.2.0
 
 ### Added

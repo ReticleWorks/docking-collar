@@ -1,0 +1,633 @@
+{
+  "provider": {
+    "id": "github",
+    "origin": "https://api.github.com",
+    "credential": {"ref": "env:GITHUB_TOKEN"},
+    "credential_header": "Authorization",
+    "credential_prefix": "Bearer ",
+    "static_headers": {"Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28"},
+    "bounds": {
+      "timeout_ms": 20000,
+      "request_bytes": 65536,
+      "response_bytes": 2097152,
+      "pages": 1,
+      "requests_per_minute": 60
+    }
+  },
+  "routes": [
+    {
+      "name": "github_get_me",
+      "operation": "get_me",
+      "description": "Read the account behind the token.",
+      "effect": "read",
+      "method": "GET",
+      "path": "/user",
+      "input_schema": {"type": "object", "properties": {}, "additionalProperties": false}
+    },
+    {
+      "name": "github_list_my_repositories",
+      "operation": "list_my_repositories",
+      "description": "List repositories the token can reach, most recently updated first.",
+      "effect": "read",
+      "method": "GET",
+      "path": "/user/repos",
+      "query": {"visibility": "visibility", "sort": "sort", "per_page": "limit", "page": "page"},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "visibility": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 7,
+            "enum": ["all", "public", "private"],
+            "default": "all"
+          },
+          "sort": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 9,
+            "enum": ["updated", "pushed", "created", "full_name"],
+            "default": "updated"
+          },
+          "limit": {"type": "integer", "minimum": 1, "maximum": 30, "default": 10},
+          "page": {"type": "integer", "minimum": 1, "maximum": 100, "default": 1}
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "github_get_repository",
+      "operation": "get_repository",
+      "description": "Read the description, default branch, language, stars and links of a repository.",
+      "effect": "read",
+      "method": "GET",
+      "path": "/repos/{owner}/{repo}",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "owner": {"type": "string", "minLength": 1, "maxLength": 39, "pattern": "^[A-Za-z0-9-]{1,39}$"},
+          "repo": {"type": "string", "minLength": 1, "maxLength": 100, "pattern": "^[A-Za-z0-9._-]{1,100}$"}
+        },
+        "required": ["owner", "repo"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "github_get_latest_release",
+      "operation": "get_latest_release",
+      "description": "Read the newest release and its notes.",
+      "effect": "read",
+      "method": "GET",
+      "path": "/repos/{owner}/{repo}/releases/latest",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "owner": {"type": "string", "minLength": 1, "maxLength": 39, "pattern": "^[A-Za-z0-9-]{1,39}$"},
+          "repo": {"type": "string", "minLength": 1, "maxLength": 100, "pattern": "^[A-Za-z0-9._-]{1,100}$"}
+        },
+        "required": ["owner", "repo"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "github_list_commits",
+      "operation": "list_commits",
+      "description": "List recent commits, optionally on one branch or for one file.",
+      "effect": "read",
+      "method": "GET",
+      "path": "/repos/{owner}/{repo}/commits",
+      "query": {"sha": "branch", "path": "file", "since": "since", "per_page": "limit", "page": "page"},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "owner": {"type": "string", "minLength": 1, "maxLength": 39, "pattern": "^[A-Za-z0-9-]{1,39}$"},
+          "repo": {"type": "string", "minLength": 1, "maxLength": 100, "pattern": "^[A-Za-z0-9._-]{1,100}$"},
+          "branch": {"type": "string", "minLength": 1, "maxLength": 250},
+          "file": {"type": "string", "minLength": 1, "maxLength": 500},
+          "since": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 20,
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]{8}Z$"
+          },
+          "limit": {"type": "integer", "minimum": 1, "maximum": 30, "default": 10},
+          "page": {"type": "integer", "minimum": 1, "maximum": 100, "default": 1}
+        },
+        "required": ["owner", "repo"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "github_list_issues",
+      "operation": "list_issues",
+      "description": "List issues. GitHub includes pull requests in this list; those entries have a pull_request field.",
+      "effect": "read",
+      "method": "GET",
+      "path": "/repos/{owner}/{repo}/issues",
+      "query": {
+        "state": "state",
+        "labels": "labels",
+        "assignee": "assignee",
+        "sort": "sort",
+        "per_page": "limit",
+        "page": "page"
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "owner": {"type": "string", "minLength": 1, "maxLength": 39, "pattern": "^[A-Za-z0-9-]{1,39}$"},
+          "repo": {"type": "string", "minLength": 1, "maxLength": 100, "pattern": "^[A-Za-z0-9._-]{1,100}$"},
+          "state": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 6,
+            "enum": ["open", "closed", "all"],
+            "default": "open"
+          },
+          "labels": {"type": "array", "items": {"type": "string", "minLength": 1, "maxLength": 100}, "maxItems": 20},
+          "assignee": {"type": "string", "minLength": 1, "maxLength": 39},
+          "sort": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8,
+            "enum": ["created", "updated", "comments"],
+            "default": "updated"
+          },
+          "limit": {"type": "integer", "minimum": 1, "maximum": 30, "default": 10},
+          "page": {"type": "integer", "minimum": 1, "maximum": 100, "default": 1}
+        },
+        "required": ["owner", "repo"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "github_get_issue",
+      "operation": "get_issue",
+      "description": "Read one issue.",
+      "effect": "read",
+      "method": "GET",
+      "path": "/repos/{owner}/{repo}/issues/{number}",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "owner": {"type": "string", "minLength": 1, "maxLength": 39, "pattern": "^[A-Za-z0-9-]{1,39}$"},
+          "repo": {"type": "string", "minLength": 1, "maxLength": 100, "pattern": "^[A-Za-z0-9._-]{1,100}$"},
+          "number": {"type": "string", "minLength": 1, "maxLength": 10, "pattern": "^[0-9]{1,10}$"}
+        },
+        "required": ["owner", "repo", "number"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "github_list_comments",
+      "operation": "list_comments",
+      "description": "Read the conversation of an issue or pull request, oldest first.",
+      "effect": "read",
+      "method": "GET",
+      "path": "/repos/{owner}/{repo}/issues/{number}/comments",
+      "query": {"per_page": "limit", "page": "page"},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "owner": {"type": "string", "minLength": 1, "maxLength": 39, "pattern": "^[A-Za-z0-9-]{1,39}$"},
+          "repo": {"type": "string", "minLength": 1, "maxLength": 100, "pattern": "^[A-Za-z0-9._-]{1,100}$"},
+          "number": {"type": "string", "minLength": 1, "maxLength": 10, "pattern": "^[0-9]{1,10}$"},
+          "limit": {"type": "integer", "minimum": 1, "maximum": 30, "default": 10},
+          "page": {"type": "integer", "minimum": 1, "maximum": 100, "default": 1}
+        },
+        "required": ["owner", "repo", "number"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "github_list_pull_requests",
+      "operation": "list_pull_requests",
+      "description": "List pull requests.",
+      "effect": "read",
+      "method": "GET",
+      "path": "/repos/{owner}/{repo}/pulls",
+      "query": {
+        "state": "state",
+        "base": "base",
+        "sort": "sort",
+        "direction": "direction",
+        "per_page": "limit",
+        "page": "page"
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "owner": {"type": "string", "minLength": 1, "maxLength": 39, "pattern": "^[A-Za-z0-9-]{1,39}$"},
+          "repo": {"type": "string", "minLength": 1, "maxLength": 100, "pattern": "^[A-Za-z0-9._-]{1,100}$"},
+          "state": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 6,
+            "enum": ["open", "closed", "all"],
+            "default": "open"
+          },
+          "base": {"type": "string", "minLength": 1, "maxLength": 250},
+          "sort": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 12,
+            "enum": ["created", "updated", "popularity", "long-running"],
+            "default": "updated"
+          },
+          "direction": {"type": "string", "minLength": 1, "maxLength": 4, "enum": ["desc", "asc"], "default": "desc"},
+          "limit": {"type": "integer", "minimum": 1, "maximum": 30, "default": 10},
+          "page": {"type": "integer", "minimum": 1, "maximum": 100, "default": 1}
+        },
+        "required": ["owner", "repo"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "github_get_pull_request",
+      "operation": "get_pull_request",
+      "description": "Read one pull request, including its head commit and whether it can be merged.",
+      "effect": "read",
+      "method": "GET",
+      "path": "/repos/{owner}/{repo}/pulls/{number}",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "owner": {"type": "string", "minLength": 1, "maxLength": 39, "pattern": "^[A-Za-z0-9-]{1,39}$"},
+          "repo": {"type": "string", "minLength": 1, "maxLength": 100, "pattern": "^[A-Za-z0-9._-]{1,100}$"},
+          "number": {"type": "string", "minLength": 1, "maxLength": 10, "pattern": "^[0-9]{1,10}$"}
+        },
+        "required": ["owner", "repo", "number"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "github_list_pull_request_files",
+      "operation": "list_pull_request_files",
+      "description": "Read the changed files of a pull request with their patches.",
+      "effect": "read",
+      "method": "GET",
+      "path": "/repos/{owner}/{repo}/pulls/{number}/files",
+      "query": {"per_page": "limit", "page": "page"},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "owner": {"type": "string", "minLength": 1, "maxLength": 39, "pattern": "^[A-Za-z0-9-]{1,39}$"},
+          "repo": {"type": "string", "minLength": 1, "maxLength": 100, "pattern": "^[A-Za-z0-9._-]{1,100}$"},
+          "number": {"type": "string", "minLength": 1, "maxLength": 10, "pattern": "^[0-9]{1,10}$"},
+          "limit": {"type": "integer", "minimum": 1, "maximum": 30, "default": 10},
+          "page": {"type": "integer", "minimum": 1, "maximum": 100, "default": 1}
+        },
+        "required": ["owner", "repo", "number"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "github_list_reviews",
+      "operation": "list_reviews",
+      "description": "List the reviews of a pull request.",
+      "effect": "read",
+      "method": "GET",
+      "path": "/repos/{owner}/{repo}/pulls/{number}/reviews",
+      "query": {"per_page": "limit", "page": "page"},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "owner": {"type": "string", "minLength": 1, "maxLength": 39, "pattern": "^[A-Za-z0-9-]{1,39}$"},
+          "repo": {"type": "string", "minLength": 1, "maxLength": 100, "pattern": "^[A-Za-z0-9._-]{1,100}$"},
+          "number": {"type": "string", "minLength": 1, "maxLength": 10, "pattern": "^[0-9]{1,10}$"},
+          "limit": {"type": "integer", "minimum": 1, "maximum": 30, "default": 10},
+          "page": {"type": "integer", "minimum": 1, "maximum": 100, "default": 1}
+        },
+        "required": ["owner", "repo", "number"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "github_list_review_comments",
+      "operation": "list_review_comments",
+      "description": "List the line comments of a pull request.",
+      "effect": "read",
+      "method": "GET",
+      "path": "/repos/{owner}/{repo}/pulls/{number}/comments",
+      "query": {"per_page": "limit", "page": "page"},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "owner": {"type": "string", "minLength": 1, "maxLength": 39, "pattern": "^[A-Za-z0-9-]{1,39}$"},
+          "repo": {"type": "string", "minLength": 1, "maxLength": 100, "pattern": "^[A-Za-z0-9._-]{1,100}$"},
+          "number": {"type": "string", "minLength": 1, "maxLength": 10, "pattern": "^[0-9]{1,10}$"},
+          "limit": {"type": "integer", "minimum": 1, "maximum": 30, "default": 10},
+          "page": {"type": "integer", "minimum": 1, "maximum": 100, "default": 1}
+        },
+        "required": ["owner", "repo", "number"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "github_list_workflow_runs",
+      "operation": "list_workflow_runs",
+      "description": "List GitHub Actions runs, newest first.",
+      "effect": "read",
+      "method": "GET",
+      "path": "/repos/{owner}/{repo}/actions/runs",
+      "query": {"branch": "branch", "status": "status", "per_page": "limit", "page": "page"},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "owner": {"type": "string", "minLength": 1, "maxLength": 39, "pattern": "^[A-Za-z0-9-]{1,39}$"},
+          "repo": {"type": "string", "minLength": 1, "maxLength": 100, "pattern": "^[A-Za-z0-9._-]{1,100}$"},
+          "branch": {"type": "string", "minLength": 1, "maxLength": 250},
+          "status": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 11,
+            "enum": ["queued", "in_progress", "completed", "success", "failure", "cancelled"]
+          },
+          "limit": {"type": "integer", "minimum": 1, "maximum": 30, "default": 10},
+          "page": {"type": "integer", "minimum": 1, "maximum": 100, "default": 1}
+        },
+        "required": ["owner", "repo"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "github_get_workflow_run",
+      "operation": "get_workflow_run",
+      "description": "Read the status and conclusion of one Actions run.",
+      "effect": "read",
+      "method": "GET",
+      "path": "/repos/{owner}/{repo}/actions/runs/{run_id}",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "owner": {"type": "string", "minLength": 1, "maxLength": 39, "pattern": "^[A-Za-z0-9-]{1,39}$"},
+          "repo": {"type": "string", "minLength": 1, "maxLength": 100, "pattern": "^[A-Za-z0-9._-]{1,100}$"},
+          "run_id": {"type": "string", "minLength": 1, "maxLength": 20, "pattern": "^[0-9]{1,20}$"}
+        },
+        "required": ["owner", "repo", "run_id"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "github_list_workflow_jobs",
+      "operation": "list_workflow_jobs",
+      "description": "List the jobs and steps of one Actions run, to see which step failed.",
+      "effect": "read",
+      "method": "GET",
+      "path": "/repos/{owner}/{repo}/actions/runs/{run_id}/jobs",
+      "query": {"per_page": "limit", "page": "page"},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "owner": {"type": "string", "minLength": 1, "maxLength": 39, "pattern": "^[A-Za-z0-9-]{1,39}$"},
+          "repo": {"type": "string", "minLength": 1, "maxLength": 100, "pattern": "^[A-Za-z0-9._-]{1,100}$"},
+          "run_id": {"type": "string", "minLength": 1, "maxLength": 20, "pattern": "^[0-9]{1,20}$"},
+          "limit": {"type": "integer", "minimum": 1, "maximum": 30, "default": 10},
+          "page": {"type": "integer", "minimum": 1, "maximum": 100, "default": 1}
+        },
+        "required": ["owner", "repo", "run_id"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "github_search_issues",
+      "operation": "search_issues",
+      "description": "Search issues and pull requests with GitHub search syntax, such as repo:golang/go is:issue is:open label:NeedsFix.",
+      "effect": "read",
+      "method": "GET",
+      "path": "/search/issues",
+      "query": {"q": "query", "sort": "sort", "per_page": "limit", "page": "page"},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "query": {"type": "string", "minLength": 1, "maxLength": 256},
+          "sort": {"type": "string", "minLength": 1, "maxLength": 8, "enum": ["created", "updated", "comments"]},
+          "limit": {"type": "integer", "minimum": 1, "maximum": 30, "default": 10},
+          "page": {"type": "integer", "minimum": 1, "maximum": 100, "default": 1}
+        },
+        "required": ["query"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "github_search_repositories",
+      "operation": "search_repositories",
+      "description": "Search repositories, such as topic:mcp language:go stars:>100.",
+      "effect": "read",
+      "method": "GET",
+      "path": "/search/repositories",
+      "query": {"q": "query", "sort": "sort", "per_page": "limit", "page": "page"},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "query": {"type": "string", "minLength": 1, "maxLength": 256},
+          "sort": {"type": "string", "minLength": 1, "maxLength": 7, "enum": ["stars", "forks", "updated"]},
+          "limit": {"type": "integer", "minimum": 1, "maximum": 30, "default": 10},
+          "page": {"type": "integer", "minimum": 1, "maximum": 100, "default": 1}
+        },
+        "required": ["query"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "github_create_issue",
+      "operation": "create_issue",
+      "description": "Open an issue.",
+      "effect": "write",
+      "method": "POST",
+      "path": "/repos/{owner}/{repo}/issues",
+      "body": {"title": "title", "body": "body", "labels": "labels", "assignees": "assignees"},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "owner": {"type": "string", "minLength": 1, "maxLength": 39, "pattern": "^[A-Za-z0-9-]{1,39}$"},
+          "repo": {"type": "string", "minLength": 1, "maxLength": 100, "pattern": "^[A-Za-z0-9._-]{1,100}$"},
+          "title": {"type": "string", "minLength": 1, "maxLength": 256},
+          "body": {"type": "string", "minLength": 1, "maxLength": 60000},
+          "labels": {"type": "array", "items": {"type": "string", "minLength": 1, "maxLength": 100}, "maxItems": 20},
+          "assignees": {
+            "type": "array",
+            "items": {"type": "string", "minLength": 1, "maxLength": 39, "pattern": "^[A-Za-z0-9-]{1,39}$"},
+            "maxItems": 10
+          }
+        },
+        "required": ["owner", "repo", "title"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "github_update_issue",
+      "operation": "update_issue",
+      "description": "Edit, close or reopen an issue. body, labels and assignees replace the old values.",
+      "effect": "write",
+      "method": "PATCH",
+      "path": "/repos/{owner}/{repo}/issues/{number}",
+      "body": {
+        "title": "title",
+        "body": "body",
+        "state": "state",
+        "state_reason": "state_reason",
+        "labels": "labels",
+        "assignees": "assignees"
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "owner": {"type": "string", "minLength": 1, "maxLength": 39, "pattern": "^[A-Za-z0-9-]{1,39}$"},
+          "repo": {"type": "string", "minLength": 1, "maxLength": 100, "pattern": "^[A-Za-z0-9._-]{1,100}$"},
+          "number": {"type": "string", "minLength": 1, "maxLength": 10, "pattern": "^[0-9]{1,10}$"},
+          "title": {"type": "string", "minLength": 1, "maxLength": 256},
+          "body": {"type": "string", "minLength": 1, "maxLength": 60000},
+          "state": {"type": "string", "minLength": 1, "maxLength": 6, "enum": ["open", "closed"]},
+          "state_reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 11,
+            "enum": ["completed", "not_planned", "reopened"]
+          },
+          "labels": {"type": "array", "items": {"type": "string", "minLength": 1, "maxLength": 100}, "maxItems": 20},
+          "assignees": {
+            "type": "array",
+            "items": {"type": "string", "minLength": 1, "maxLength": 39, "pattern": "^[A-Za-z0-9-]{1,39}$"},
+            "maxItems": 10
+          }
+        },
+        "required": ["owner", "repo", "number"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "github_create_comment",
+      "operation": "create_comment",
+      "description": "Comment on an issue or pull request.",
+      "effect": "write",
+      "method": "POST",
+      "path": "/repos/{owner}/{repo}/issues/{number}/comments",
+      "body": {"body": "body"},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "owner": {"type": "string", "minLength": 1, "maxLength": 39, "pattern": "^[A-Za-z0-9-]{1,39}$"},
+          "repo": {"type": "string", "minLength": 1, "maxLength": 100, "pattern": "^[A-Za-z0-9._-]{1,100}$"},
+          "number": {"type": "string", "minLength": 1, "maxLength": 10, "pattern": "^[0-9]{1,10}$"},
+          "body": {"type": "string", "minLength": 1, "maxLength": 60000}
+        },
+        "required": ["owner", "repo", "number", "body"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "github_create_pull_request",
+      "operation": "create_pull_request",
+      "description": "Open a pull request from a branch that is already pushed.",
+      "effect": "write",
+      "method": "POST",
+      "path": "/repos/{owner}/{repo}/pulls",
+      "body": {"title": "title", "head": "head", "base": "base", "body": "body", "draft": "draft"},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "owner": {"type": "string", "minLength": 1, "maxLength": 39, "pattern": "^[A-Za-z0-9-]{1,39}$"},
+          "repo": {"type": "string", "minLength": 1, "maxLength": 100, "pattern": "^[A-Za-z0-9._-]{1,100}$"},
+          "title": {"type": "string", "minLength": 1, "maxLength": 256},
+          "head": {"type": "string", "minLength": 1, "maxLength": 250},
+          "base": {"type": "string", "minLength": 1, "maxLength": 250},
+          "body": {"type": "string", "minLength": 1, "maxLength": 60000},
+          "draft": {"type": "boolean", "default": true}
+        },
+        "required": ["owner", "repo", "title", "head", "base"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "github_create_review",
+      "operation": "create_review",
+      "description": "Submit a review that comments or asks for changes. It cannot approve.",
+      "effect": "write",
+      "method": "POST",
+      "path": "/repos/{owner}/{repo}/pulls/{number}/reviews",
+      "body": {"event": "event", "body": "body"},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "owner": {"type": "string", "minLength": 1, "maxLength": 39, "pattern": "^[A-Za-z0-9-]{1,39}$"},
+          "repo": {"type": "string", "minLength": 1, "maxLength": 100, "pattern": "^[A-Za-z0-9._-]{1,100}$"},
+          "number": {"type": "string", "minLength": 1, "maxLength": 10, "pattern": "^[0-9]{1,10}$"},
+          "event": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 15,
+            "enum": ["COMMENT", "REQUEST_CHANGES"],
+            "default": "COMMENT"
+          },
+          "body": {"type": "string", "minLength": 1, "maxLength": 60000}
+        },
+        "required": ["owner", "repo", "number", "body"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "github_rerun_failed_jobs",
+      "operation": "rerun_failed_jobs",
+      "description": "Run the failed jobs of an Actions run again.",
+      "effect": "write",
+      "method": "POST",
+      "path": "/repos/{owner}/{repo}/actions/runs/{run_id}/rerun-failed-jobs",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "owner": {"type": "string", "minLength": 1, "maxLength": 39, "pattern": "^[A-Za-z0-9-]{1,39}$"},
+          "repo": {"type": "string", "minLength": 1, "maxLength": 100, "pattern": "^[A-Za-z0-9._-]{1,100}$"},
+          "run_id": {"type": "string", "minLength": 1, "maxLength": 20, "pattern": "^[0-9]{1,20}$"}
+        },
+        "required": ["owner", "repo", "run_id"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "github_merge_pull_request",
+      "operation": "merge_pull_request",
+      "description": "Merge a pull request. sha must be the head commit you reviewed, so a later push cannot slip in.",
+      "effect": "destructive",
+      "method": "PUT",
+      "path": "/repos/{owner}/{repo}/pulls/{number}/merge",
+      "body": {"sha": "sha", "merge_method": "merge_method"},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "owner": {"type": "string", "minLength": 1, "maxLength": 39, "pattern": "^[A-Za-z0-9-]{1,39}$"},
+          "repo": {"type": "string", "minLength": 1, "maxLength": 100, "pattern": "^[A-Za-z0-9._-]{1,100}$"},
+          "number": {"type": "string", "minLength": 1, "maxLength": 10, "pattern": "^[0-9]{1,10}$"},
+          "sha": {"type": "string", "minLength": 1, "maxLength": 40, "pattern": "^[0-9a-f]{40}$"},
+          "merge_method": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 6,
+            "enum": ["merge", "squash", "rebase"],
+            "default": "squash"
+          }
+        },
+        "required": ["owner", "repo", "number", "sha"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "github_delete_comment",
+      "operation": "delete_comment",
+      "description": "Delete a comment on an issue or pull request for good.",
+      "effect": "destructive",
+      "method": "DELETE",
+      "path": "/repos/{owner}/{repo}/issues/comments/{comment_id}",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "owner": {"type": "string", "minLength": 1, "maxLength": 39, "pattern": "^[A-Za-z0-9-]{1,39}$"},
+          "repo": {"type": "string", "minLength": 1, "maxLength": 100, "pattern": "^[A-Za-z0-9._-]{1,100}$"},
+          "comment_id": {"type": "string", "minLength": 1, "maxLength": 20, "pattern": "^[0-9]{1,20}$"}
+        },
+        "required": ["owner", "repo", "comment_id"],
+        "additionalProperties": false
+      }
+    }
+  ]
+}

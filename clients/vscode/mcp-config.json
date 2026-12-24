@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "docking_collar": {
+      "type": "stdio",
+      "command": "/path/to/collar",
+      "args": ["serve", "--stdio", "--config", "/path/to/my-collar/collar.json"],
+      "tools": ["*"]
+    }
+  }
+}

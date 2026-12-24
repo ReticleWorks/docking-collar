@@ -1,0 +1,115 @@
+{
+  "provider": {
+    "id": "wikipedia",
+    "origin": "https://en.wikipedia.org",
+    "public": true,
+    "static_headers": {"User-Agent": "docking-collar-packs/0.3 (https://github.com/ReticleWorks/docking-collar)"},
+    "bounds": {
+      "timeout_ms": 20000,
+      "request_bytes": 16384,
+      "response_bytes": 2097152,
+      "pages": 1,
+      "requests_per_minute": 60
+    }
+  },
+  "routes": [
+    {
+      "name": "wikipedia_search",
+      "operation": "search",
+      "description": "Search English Wikipedia and get page titles with short descriptions.",
+      "effect": "read",
+      "method": "GET",
+      "path": "/w/rest.php/v1/search/page",
+      "query": {"q": "query", "limit": "limit"},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "query": {"type": "string", "minLength": 1, "maxLength": 300},
+          "limit": {"type": "integer", "minimum": 1, "maximum": 20, "default": 5}
+        },
+        "required": ["query"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "wikipedia_get_summary",
+      "operation": "get_summary",
+      "description": "Read the introduction of an article as plain text, with its link.",
+      "effect": "read",
+      "method": "GET",
+      "path": "/w/api.php",
+      "query": {
+        "titles": "title",
+        "action": "action",
+        "format": "format",
+        "formatversion": "formatversion",
+        "redirects": "redirects",
+        "explaintext": "explaintext",
+        "prop": "prop",
+        "inprop": "inprop",
+        "exintro": "exintro"
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "title": {"type": "string", "minLength": 1, "maxLength": 255},
+          "action": {"type": "string", "minLength": 1, "maxLength": 5, "enum": ["query"], "default": "query"},
+          "format": {"type": "string", "minLength": 1, "maxLength": 4, "enum": ["json"], "default": "json"},
+          "formatversion": {"type": "string", "minLength": 1, "maxLength": 1, "enum": ["2"], "default": "2"},
+          "redirects": {"type": "string", "minLength": 1, "maxLength": 1, "enum": ["1"], "default": "1"},
+          "explaintext": {"type": "string", "minLength": 1, "maxLength": 1, "enum": ["1"], "default": "1"},
+          "prop": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 13,
+            "enum": ["extracts|info"],
+            "default": "extracts|info"
+          },
+          "inprop": {"type": "string", "minLength": 1, "maxLength": 3, "enum": ["url"], "default": "url"},
+          "exintro": {"type": "string", "minLength": 1, "maxLength": 1, "enum": ["1"], "default": "1"}
+        },
+        "required": ["title"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "wikipedia_get_article",
+      "operation": "get_article",
+      "description": "Read a whole article as plain text. Long articles are long: try get_summary first.",
+      "effect": "read",
+      "method": "GET",
+      "path": "/w/api.php",
+      "query": {
+        "titles": "title",
+        "action": "action",
+        "format": "format",
+        "formatversion": "formatversion",
+        "redirects": "redirects",
+        "explaintext": "explaintext",
+        "prop": "prop",
+        "inprop": "inprop"
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "title": {"type": "string", "minLength": 1, "maxLength": 255},
+          "action": {"type": "string", "minLength": 1, "maxLength": 5, "enum": ["query"], "default": "query"},
+          "format": {"type": "string", "minLength": 1, "maxLength": 4, "enum": ["json"], "default": "json"},
+          "formatversion": {"type": "string", "minLength": 1, "maxLength": 1, "enum": ["2"], "default": "2"},
+          "redirects": {"type": "string", "minLength": 1, "maxLength": 1, "enum": ["1"], "default": "1"},
+          "explaintext": {"type": "string", "minLength": 1, "maxLength": 1, "enum": ["1"], "default": "1"},
+          "prop": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 13,
+            "enum": ["extracts|info"],
+            "default": "extracts|info"
+          },
+          "inprop": {"type": "string", "minLength": 1, "maxLength": 3, "enum": ["url"], "default": "url"}
+        },
+        "required": ["title"],
+        "additionalProperties": false
+      }
+    }
+  ]
+}

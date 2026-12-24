@@ -1,0 +1,3 @@
+{
+  "agents": {"writer": {"tracks": ["docs", "output"], "exclude_paths": ["docs/private"], "writes": ["output/agent"]}}
+}

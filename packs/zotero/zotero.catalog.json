@@ -1,0 +1,228 @@
+{
+  "provider": {
+    "id": "zotero",
+    "origin": "https://api.zotero.org",
+    "credential": {"ref": "env:ZOTERO_API_KEY"},
+    "credential_header": "Authorization",
+    "credential_prefix": "Bearer ",
+    "static_headers": {"Zotero-API-Version": "3"},
+    "bounds": {
+      "timeout_ms": 20000,
+      "request_bytes": 262144,
+      "response_bytes": 2097152,
+      "pages": 1,
+      "requests_per_minute": 60
+    }
+  },
+  "routes": [
+    {
+      "name": "zotero_list_items",
+      "operation": "list_items",
+      "description": "Search or list the items of a library, without attachments and notes.",
+      "effect": "read",
+      "method": "GET",
+      "path": "/{library}/{library_id}/items/top",
+      "query": {"q": "query", "tag": "tag", "sort": "sort", "limit": "limit", "start": "start"},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "library": {"type": "string", "minLength": 1, "maxLength": 6, "enum": ["users", "groups"]},
+          "library_id": {"type": "string", "minLength": 1, "maxLength": 12, "pattern": "^[0-9]{1,12}$"},
+          "query": {"type": "string", "minLength": 1, "maxLength": 200},
+          "tag": {"type": "string", "minLength": 1, "maxLength": 200},
+          "sort": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 12,
+            "enum": ["dateModified", "dateAdded", "title", "creator", "date"],
+            "default": "dateModified"
+          },
+          "limit": {"type": "integer", "minimum": 1, "maximum": 50, "default": 25},
+          "start": {"type": "integer", "minimum": 0, "maximum": 100000, "default": 0}
+        },
+        "required": ["library", "library_id"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "zotero_get_item",
+      "operation": "get_item",
+      "description": "Read one item, note or attachment record. Its version is needed to change it.",
+      "effect": "read",
+      "method": "GET",
+      "path": "/{library}/{library_id}/items/{item}",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "library": {"type": "string", "minLength": 1, "maxLength": 6, "enum": ["users", "groups"]},
+          "library_id": {"type": "string", "minLength": 1, "maxLength": 12, "pattern": "^[0-9]{1,12}$"},
+          "item": {"type": "string", "minLength": 1, "maxLength": 8, "pattern": "^[A-Z0-9]{8}$"}
+        },
+        "required": ["library", "library_id", "item"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "zotero_list_item_children",
+      "operation": "list_item_children",
+      "description": "List the notes and attachments of an item.",
+      "effect": "read",
+      "method": "GET",
+      "path": "/{library}/{library_id}/items/{item}/children",
+      "query": {"limit": "limit", "start": "start"},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "library": {"type": "string", "minLength": 1, "maxLength": 6, "enum": ["users", "groups"]},
+          "library_id": {"type": "string", "minLength": 1, "maxLength": 12, "pattern": "^[0-9]{1,12}$"},
+          "item": {"type": "string", "minLength": 1, "maxLength": 8, "pattern": "^[A-Z0-9]{8}$"},
+          "limit": {"type": "integer", "minimum": 1, "maximum": 50, "default": 25},
+          "start": {"type": "integer", "minimum": 0, "maximum": 100000, "default": 0}
+        },
+        "required": ["library", "library_id", "item"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "zotero_list_collections",
+      "operation": "list_collections",
+      "description": "List collections and their keys.",
+      "effect": "read",
+      "method": "GET",
+      "path": "/{library}/{library_id}/collections",
+      "query": {"limit": "limit", "start": "start"},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "library": {"type": "string", "minLength": 1, "maxLength": 6, "enum": ["users", "groups"]},
+          "library_id": {"type": "string", "minLength": 1, "maxLength": 12, "pattern": "^[0-9]{1,12}$"},
+          "limit": {"type": "integer", "minimum": 1, "maximum": 50, "default": 25},
+          "start": {"type": "integer", "minimum": 0, "maximum": 100000, "default": 0}
+        },
+        "required": ["library", "library_id"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "zotero_list_collection_items",
+      "operation": "list_collection_items",
+      "description": "List the items of one collection.",
+      "effect": "read",
+      "method": "GET",
+      "path": "/{library}/{library_id}/collections/{collection}/items/top",
+      "query": {"sort": "sort", "limit": "limit", "start": "start"},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "library": {"type": "string", "minLength": 1, "maxLength": 6, "enum": ["users", "groups"]},
+          "library_id": {"type": "string", "minLength": 1, "maxLength": 12, "pattern": "^[0-9]{1,12}$"},
+          "collection": {"type": "string", "minLength": 1, "maxLength": 8, "pattern": "^[A-Z0-9]{8}$"},
+          "sort": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 12,
+            "enum": ["dateModified", "dateAdded", "title", "creator", "date"],
+            "default": "dateModified"
+          },
+          "limit": {"type": "integer", "minimum": 1, "maximum": 50, "default": 25},
+          "start": {"type": "integer", "minimum": 0, "maximum": 100000, "default": 0}
+        },
+        "required": ["library", "library_id", "collection"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "zotero_update_item",
+      "operation": "update_item",
+      "description": "Change fields of an item. version comes from get_item, and the update is refused if the item has changed since. tags and collections replace the old lists.",
+      "effect": "write",
+      "method": "PATCH",
+      "path": "/{library}/{library_id}/items/{item}",
+      "body": {
+        "version": "version",
+        "title": "title",
+        "date": "date",
+        "url": "url",
+        "DOI": "DOI",
+        "abstractNote": "abstractNote",
+        "extra": "extra",
+        "tags": "tags",
+        "collections": "collections"
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "library": {"type": "string", "minLength": 1, "maxLength": 6, "enum": ["users", "groups"]},
+          "library_id": {"type": "string", "minLength": 1, "maxLength": 12, "pattern": "^[0-9]{1,12}$"},
+          "item": {"type": "string", "minLength": 1, "maxLength": 8, "pattern": "^[A-Z0-9]{8}$"},
+          "version": {"type": "integer", "minimum": 0, "maximum": 2147483647},
+          "title": {"type": "string", "minLength": 1, "maxLength": 1000},
+          "date": {"type": "string", "minLength": 1, "maxLength": 50},
+          "url": {"type": "string", "minLength": 1, "maxLength": 2000},
+          "DOI": {"type": "string", "minLength": 1, "maxLength": 200},
+          "abstractNote": {"type": "string", "minLength": 1, "maxLength": 30000},
+          "extra": {"type": "string", "minLength": 1, "maxLength": 10000},
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {"tag": {"type": "string", "minLength": 1, "maxLength": 200}},
+              "required": ["tag"],
+              "additionalProperties": false
+            },
+            "maxItems": 50
+          },
+          "collections": {
+            "type": "array",
+            "items": {"type": "string", "minLength": 1, "maxLength": 8, "pattern": "^[A-Z0-9]{8}$"},
+            "maxItems": 50
+          }
+        },
+        "required": ["library", "library_id", "item", "version"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "zotero_update_note",
+      "operation": "update_note",
+      "description": "Replace the HTML text of a note.",
+      "effect": "write",
+      "method": "PATCH",
+      "path": "/{library}/{library_id}/items/{item}",
+      "body": {"version": "version", "note": "note"},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "library": {"type": "string", "minLength": 1, "maxLength": 6, "enum": ["users", "groups"]},
+          "library_id": {"type": "string", "minLength": 1, "maxLength": 12, "pattern": "^[0-9]{1,12}$"},
+          "item": {"type": "string", "minLength": 1, "maxLength": 8, "pattern": "^[A-Z0-9]{8}$"},
+          "version": {"type": "integer", "minimum": 0, "maximum": 2147483647},
+          "note": {"type": "string", "minLength": 1, "maxLength": 100000}
+        },
+        "required": ["library", "library_id", "item", "version", "note"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "zotero_trash_item",
+      "operation": "trash_item",
+      "description": "Move an item to the trash of the library.",
+      "effect": "destructive",
+      "method": "PATCH",
+      "path": "/{library}/{library_id}/items/{item}",
+      "body": {"version": "version", "deleted": "deleted"},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "library": {"type": "string", "minLength": 1, "maxLength": 6, "enum": ["users", "groups"]},
+          "library_id": {"type": "string", "minLength": 1, "maxLength": 12, "pattern": "^[0-9]{1,12}$"},
+          "item": {"type": "string", "minLength": 1, "maxLength": 8, "pattern": "^[A-Z0-9]{8}$"},
+          "version": {"type": "integer", "minimum": 0, "maximum": 2147483647},
+          "deleted": {"type": "integer", "minimum": 1, "maximum": 1, "default": 1}
+        },
+        "required": ["library", "library_id", "item", "version"],
+        "additionalProperties": false
+      }
+    }
+  ]
+}

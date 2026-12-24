@@ -1,0 +1,513 @@
+{
+  "provider": {
+    "id": "asana",
+    "origin": "https://app.asana.com",
+    "credential": {"ref": "env:ASANA_TOKEN"},
+    "credential_header": "Authorization",
+    "credential_prefix": "Bearer ",
+    "bounds": {
+      "timeout_ms": 20000,
+      "request_bytes": 65536,
+      "response_bytes": 1048576,
+      "pages": 1,
+      "requests_per_minute": 60
+    }
+  },
+  "routes": [
+    {
+      "name": "asana_get_me",
+      "operation": "get_me",
+      "description": "Read the connected account and its workspace IDs. Start here.",
+      "effect": "read",
+      "method": "GET",
+      "path": "/api/1.0/users/me",
+      "query": {"opt_fields": "fields"},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "fields": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 20,
+            "enum": ["name,workspaces.name"],
+            "default": "name,workspaces.name"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "asana_find",
+      "operation": "find",
+      "description": "Find a task, project, user or tag by name and get its ID.",
+      "effect": "read",
+      "method": "GET",
+      "path": "/api/1.0/workspaces/{workspace}/typeahead",
+      "query": {"resource_type": "resource_type", "query": "query", "count": "count", "opt_fields": "fields"},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "workspace": {"type": "string", "minLength": 1, "maxLength": 32, "pattern": "^[0-9]{1,32}$"},
+          "resource_type": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 9,
+            "enum": ["task", "project", "user", "tag", "team", "portfolio"],
+            "default": "task"
+          },
+          "query": {"type": "string", "minLength": 1, "maxLength": 200},
+          "count": {"type": "integer", "minimum": 1, "maximum": 50, "default": 10},
+          "fields": {"type": "string", "minLength": 1, "maxLength": 4, "enum": ["name"], "default": "name"}
+        },
+        "required": ["workspace", "query"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "asana_list_projects",
+      "operation": "list_projects",
+      "description": "List the projects of one workspace. Pass next_page.offset as offset for more.",
+      "effect": "read",
+      "method": "GET",
+      "path": "/api/1.0/projects",
+      "query": {
+        "workspace": "workspace",
+        "archived": "archived",
+        "limit": "limit",
+        "offset": "offset",
+        "opt_fields": "fields"
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "workspace": {"type": "string", "minLength": 1, "maxLength": 32, "pattern": "^[0-9]{1,32}$"},
+          "archived": {"type": "boolean", "default": false},
+          "limit": {"type": "integer", "minimum": 1, "maximum": 100, "default": 50},
+          "offset": {"type": "string", "minLength": 1, "maxLength": 2000},
+          "fields": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 45,
+            "enum": ["name,archived,due_on,owner.name,permalink_url"],
+            "default": "name,archived,due_on,owner.name,permalink_url"
+          }
+        },
+        "required": ["workspace"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "asana_get_project",
+      "operation": "get_project",
+      "description": "Read one project with its notes, owner, dates and current status.",
+      "effect": "read",
+      "method": "GET",
+      "path": "/api/1.0/projects/{project}",
+      "query": {"opt_fields": "fields"},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "project": {"type": "string", "minLength": 1, "maxLength": 32, "pattern": "^[0-9]{1,32}$"},
+          "fields": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 101,
+            "enum": [
+              "name,notes,archived,due_on,start_on,owner.name,members.name,current_status_update.title,permalink_url"
+            ],
+            "default": "name,notes,archived,due_on,start_on,owner.name,members.name,current_status_update.title,permalink_url"
+          }
+        },
+        "required": ["project"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "asana_list_sections",
+      "operation": "list_sections",
+      "description": "List the sections (board columns) of a project.",
+      "effect": "read",
+      "method": "GET",
+      "path": "/api/1.0/projects/{project}/sections",
+      "query": {"limit": "limit", "offset": "offset", "opt_fields": "fields"},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "project": {"type": "string", "minLength": 1, "maxLength": 32, "pattern": "^[0-9]{1,32}$"},
+          "limit": {"type": "integer", "minimum": 1, "maximum": 100, "default": 50},
+          "offset": {"type": "string", "minLength": 1, "maxLength": 2000},
+          "fields": {"type": "string", "minLength": 1, "maxLength": 4, "enum": ["name"], "default": "name"}
+        },
+        "required": ["project"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "asana_list_tasks",
+      "operation": "list_tasks",
+      "description": "List the open tasks of a project. Set completed_since to a date to include tasks completed after it.",
+      "effect": "read",
+      "method": "GET",
+      "path": "/api/1.0/projects/{project}/tasks",
+      "query": {"completed_since": "completed_since", "limit": "limit", "offset": "offset", "opt_fields": "fields"},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "project": {"type": "string", "minLength": 1, "maxLength": 32, "pattern": "^[0-9]{1,32}$"},
+          "completed_since": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 30,
+            "pattern": "^(now|[0-9]{4}-[0-9]{2}-[0-9]{2}(T[0-9:.]+Z)?)$",
+            "default": "now"
+          },
+          "limit": {"type": "integer", "minimum": 1, "maximum": 100, "default": 50},
+          "offset": {"type": "string", "minLength": 1, "maxLength": 2000},
+          "fields": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 74,
+            "enum": ["name,completed,due_on,assignee.name,memberships.section.name,permalink_url"],
+            "default": "name,completed,due_on,assignee.name,memberships.section.name,permalink_url"
+          }
+        },
+        "required": ["project"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "asana_list_section_tasks",
+      "operation": "list_section_tasks",
+      "description": "List the open tasks of one section.",
+      "effect": "read",
+      "method": "GET",
+      "path": "/api/1.0/sections/{section}/tasks",
+      "query": {"completed_since": "completed_since", "limit": "limit", "offset": "offset", "opt_fields": "fields"},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "section": {"type": "string", "minLength": 1, "maxLength": 32, "pattern": "^[0-9]{1,32}$"},
+          "completed_since": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 30,
+            "pattern": "^(now|[0-9]{4}-[0-9]{2}-[0-9]{2}(T[0-9:.]+Z)?)$",
+            "default": "now"
+          },
+          "limit": {"type": "integer", "minimum": 1, "maximum": 100, "default": 50},
+          "offset": {"type": "string", "minLength": 1, "maxLength": 2000},
+          "fields": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 74,
+            "enum": ["name,completed,due_on,assignee.name,memberships.section.name,permalink_url"],
+            "default": "name,completed,due_on,assignee.name,memberships.section.name,permalink_url"
+          }
+        },
+        "required": ["section"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "asana_list_my_tasks",
+      "operation": "list_my_tasks",
+      "description": "List the open tasks assigned to the connected account in one workspace.",
+      "effect": "read",
+      "method": "GET",
+      "path": "/api/1.0/tasks",
+      "query": {
+        "workspace": "workspace",
+        "assignee": "assignee",
+        "completed_since": "completed_since",
+        "limit": "limit",
+        "offset": "offset",
+        "opt_fields": "fields"
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "workspace": {"type": "string", "minLength": 1, "maxLength": 32, "pattern": "^[0-9]{1,32}$"},
+          "assignee": {"type": "string", "minLength": 1, "maxLength": 2, "enum": ["me"], "default": "me"},
+          "completed_since": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 30,
+            "pattern": "^(now|[0-9]{4}-[0-9]{2}-[0-9]{2}(T[0-9:.]+Z)?)$",
+            "default": "now"
+          },
+          "limit": {"type": "integer", "minimum": 1, "maximum": 100, "default": 50},
+          "offset": {"type": "string", "minLength": 1, "maxLength": 2000},
+          "fields": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 74,
+            "enum": ["name,completed,due_on,assignee.name,memberships.section.name,permalink_url"],
+            "default": "name,completed,due_on,assignee.name,memberships.section.name,permalink_url"
+          }
+        },
+        "required": ["workspace"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "asana_get_task",
+      "operation": "get_task",
+      "description": "Read one task with its notes, dates, assignee, projects and tags.",
+      "effect": "read",
+      "method": "GET",
+      "path": "/api/1.0/tasks/{task}",
+      "query": {"opt_fields": "fields"},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "task": {"type": "string", "minLength": 1, "maxLength": 32, "pattern": "^[0-9]{1,32}$"},
+          "fields": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 151,
+            "enum": [
+              "name,notes,completed,completed_at,due_on,start_on,assignee.name,parent.name,projects.name,memberships.section.name,tags.name,num_subtasks,permalink_url"
+            ],
+            "default": "name,notes,completed,completed_at,due_on,start_on,assignee.name,parent.name,projects.name,memberships.section.name,tags.name,num_subtasks,permalink_url"
+          }
+        },
+        "required": ["task"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "asana_list_subtasks",
+      "operation": "list_subtasks",
+      "description": "List the subtasks of a task.",
+      "effect": "read",
+      "method": "GET",
+      "path": "/api/1.0/tasks/{task}/subtasks",
+      "query": {"limit": "limit", "offset": "offset", "opt_fields": "fields"},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "task": {"type": "string", "minLength": 1, "maxLength": 32, "pattern": "^[0-9]{1,32}$"},
+          "limit": {"type": "integer", "minimum": 1, "maximum": 100, "default": 50},
+          "offset": {"type": "string", "minLength": 1, "maxLength": 2000},
+          "fields": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 74,
+            "enum": ["name,completed,due_on,assignee.name,memberships.section.name,permalink_url"],
+            "default": "name,completed,due_on,assignee.name,memberships.section.name,permalink_url"
+          }
+        },
+        "required": ["task"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "asana_list_comments",
+      "operation": "list_comments",
+      "description": "Read the history of a task. Entries with type comment are comments; the rest are system events.",
+      "effect": "read",
+      "method": "GET",
+      "path": "/api/1.0/tasks/{task}/stories",
+      "query": {"limit": "limit", "offset": "offset", "opt_fields": "fields"},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "task": {"type": "string", "minLength": 1, "maxLength": 32, "pattern": "^[0-9]{1,32}$"},
+          "limit": {"type": "integer", "minimum": 1, "maximum": 100, "default": 50},
+          "offset": {"type": "string", "minLength": 1, "maxLength": 2000},
+          "fields": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 36,
+            "enum": ["type,text,created_at,created_by.name"],
+            "default": "type,text,created_at,created_by.name"
+          }
+        },
+        "required": ["task"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "asana_create_task",
+      "operation": "create_task",
+      "description": "Create a task in one or more projects.",
+      "effect": "write",
+      "method": "POST",
+      "path": "/api/1.0/tasks",
+      "body_root": "data",
+      "body": {"projects": "projects", "name": "name", "notes": "notes", "assignee": "assignee", "due_on": "due_on"},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "projects": {
+            "type": "array",
+            "items": {"type": "string", "minLength": 1, "maxLength": 32, "pattern": "^[0-9]{1,32}$"},
+            "minItems": 1,
+            "maxItems": 5
+          },
+          "name": {"type": "string", "minLength": 1, "maxLength": 500},
+          "notes": {"type": "string", "minLength": 1, "maxLength": 20000},
+          "assignee": {"type": "string", "minLength": 1, "maxLength": 32, "pattern": "^(me|[0-9]{1,32})$"},
+          "due_on": {"type": "string", "minLength": 1, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"}
+        },
+        "required": ["projects", "name"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "asana_create_subtask",
+      "operation": "create_subtask",
+      "description": "Create a subtask under a task.",
+      "effect": "write",
+      "method": "POST",
+      "path": "/api/1.0/tasks/{task}/subtasks",
+      "body_root": "data",
+      "body": {"name": "name", "notes": "notes", "assignee": "assignee", "due_on": "due_on"},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "task": {"type": "string", "minLength": 1, "maxLength": 32, "pattern": "^[0-9]{1,32}$"},
+          "name": {"type": "string", "minLength": 1, "maxLength": 500},
+          "notes": {"type": "string", "minLength": 1, "maxLength": 20000},
+          "assignee": {"type": "string", "minLength": 1, "maxLength": 32, "pattern": "^(me|[0-9]{1,32})$"},
+          "due_on": {"type": "string", "minLength": 1, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"}
+        },
+        "required": ["task", "name"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "asana_update_task",
+      "operation": "update_task",
+      "description": "Change the name, notes, assignee or due date of a task. Only the fields you pass change; notes replaces the old notes.",
+      "effect": "write",
+      "method": "PUT",
+      "path": "/api/1.0/tasks/{task}",
+      "body_root": "data",
+      "body": {"name": "name", "notes": "notes", "assignee": "assignee", "due_on": "due_on"},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "task": {"type": "string", "minLength": 1, "maxLength": 32, "pattern": "^[0-9]{1,32}$"},
+          "name": {"type": "string", "minLength": 1, "maxLength": 500},
+          "notes": {"type": "string", "minLength": 1, "maxLength": 20000},
+          "assignee": {"type": "string", "minLength": 1, "maxLength": 32, "pattern": "^(me|[0-9]{1,32})$"},
+          "due_on": {"type": "string", "minLength": 1, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"}
+        },
+        "required": ["task"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "asana_complete_task",
+      "operation": "complete_task",
+      "description": "Mark a task complete, or reopen it with completed false.",
+      "effect": "write",
+      "method": "PUT",
+      "path": "/api/1.0/tasks/{task}",
+      "body_root": "data",
+      "body": {"completed": "completed"},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "task": {"type": "string", "minLength": 1, "maxLength": 32, "pattern": "^[0-9]{1,32}$"},
+          "completed": {"type": "boolean", "default": true}
+        },
+        "required": ["task"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "asana_add_comment",
+      "operation": "add_comment",
+      "description": "Add a comment to a task. Followers are notified.",
+      "effect": "write",
+      "method": "POST",
+      "path": "/api/1.0/tasks/{task}/stories",
+      "body_root": "data",
+      "body": {"text": "text"},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "task": {"type": "string", "minLength": 1, "maxLength": 32, "pattern": "^[0-9]{1,32}$"},
+          "text": {"type": "string", "minLength": 1, "maxLength": 20000}
+        },
+        "required": ["task", "text"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "asana_move_task",
+      "operation": "move_task",
+      "description": "Move a task into a section of its project.",
+      "effect": "write",
+      "method": "POST",
+      "path": "/api/1.0/sections/{section}/addTask",
+      "body_root": "data",
+      "body": {"task": "task"},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "section": {"type": "string", "minLength": 1, "maxLength": 32, "pattern": "^[0-9]{1,32}$"},
+          "task": {"type": "string", "minLength": 1, "maxLength": 32, "pattern": "^[0-9]{1,32}$"}
+        },
+        "required": ["section", "task"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "asana_create_section",
+      "operation": "create_section",
+      "description": "Add a section to a project.",
+      "effect": "write",
+      "method": "POST",
+      "path": "/api/1.0/projects/{project}/sections",
+      "body_root": "data",
+      "body": {"name": "name"},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "project": {"type": "string", "minLength": 1, "maxLength": 32, "pattern": "^[0-9]{1,32}$"},
+          "name": {"type": "string", "minLength": 1, "maxLength": 200}
+        },
+        "required": ["project", "name"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "asana_create_project",
+      "operation": "create_project",
+      "description": "Create a project. An organization workspace also needs a team.",
+      "effect": "write",
+      "method": "POST",
+      "path": "/api/1.0/projects",
+      "body_root": "data",
+      "body": {"workspace": "workspace", "name": "name", "team": "team", "notes": "notes"},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "workspace": {"type": "string", "minLength": 1, "maxLength": 32, "pattern": "^[0-9]{1,32}$"},
+          "name": {"type": "string", "minLength": 1, "maxLength": 200},
+          "team": {"type": "string", "minLength": 1, "maxLength": 32, "pattern": "^[0-9]{1,32}$"},
+          "notes": {"type": "string", "minLength": 1, "maxLength": 20000}
+        },
+        "required": ["workspace", "name"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "asana_delete_task",
+      "operation": "delete_task",
+      "description": "Delete a task. Asana keeps it in the trash for 30 days.",
+      "effect": "destructive",
+      "method": "DELETE",
+      "path": "/api/1.0/tasks/{task}",
+      "input_schema": {
+        "type": "object",
+        "properties": {"task": {"type": "string", "minLength": 1, "maxLength": 32, "pattern": "^[0-9]{1,32}$"}},
+        "required": ["task"],
+        "additionalProperties": false
+      }
+    }
+  ]
+}
