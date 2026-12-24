@@ -43,7 +43,8 @@ An upload replaces the file in one step, so a reader sees the old file or the ne
 Every transfer leaves a [receipt](../ARCHITECTURE.md#receipts) under the `action_id` of its
 link, downloads included. `OBSERVED` means that the whole file was sent or written,
 `REFUSED` that nothing moved, and `UNKNOWN` that a download broke off. An unused link has
-no receipt.
+no receipt. Downloads do not count toward the receipts of writes, and their oldest receipts
+are lost over time.
 
 | Status | Meaning |
 | --- | --- |
@@ -51,7 +52,7 @@ no receipt.
 | 404 | The link is unknown, used or expired, or the file is missing. |
 | 409 | `expected_sha256` does not match. |
 | 413 | The upload is larger than `max_bytes`. |
-| 503 | Four uploads are running already, or the receipts are busy. |
+| 503 | Four uploads are running already, or another write holds the folder. |
 
 After a 503 with a `Retry-After` header, the same link still works.
 

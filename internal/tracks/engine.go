@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -51,7 +52,9 @@ var errAbandoned = errors.New("the file operation has not returned")
 
 const (
 	ioTimeout = 10 * time.Second
-	ioSlots   = 16
+	// lockWait is shorter, so a busy folder is reported before the call times out.
+	lockWait = 5 * time.Second
+	ioSlots  = 16
 )
 
 // verb describes one file operation and its fs_ alias, which takes the folder
@@ -83,9 +86,10 @@ type Target struct {
 	Path string
 }
 
-// Ledger keeps the receipt of the write in ctx. Lock keeps every other process
-// from writing below root. Prepare runs before any effect and Finish after it.
-// Abandon records that nothing changed.
+// Ledger keeps the receipt of the write in ctx. Lock waits until ctx ends to
+// become the only writer below root, in this process and all others. Prepare
+// runs before any effect and Finish after it. Abandon records that nothing
+// changed.
 type Ledger interface {
 	Lock(ctx context.Context, root string) (io.Closer, error)
 	Prepare(ctx context.Context) error
@@ -102,11 +106,10 @@ type EngineConfig struct {
 }
 
 type Engine struct {
-	cfg     EngineConfig
-	tracks  map[string]TrackConfig
-	routes  map[string]Route
-	slots   chan struct{}
-	writers map[string]chan struct{}
+	cfg    EngineConfig
+	tracks map[string]TrackConfig
+	routes map[string]Route
+	slots  chan struct{}
 }
 
 func NewEngine(cfg EngineConfig, configs []TrackConfig) (*Engine, error) {
@@ -116,9 +119,8 @@ func NewEngine(cfg EngineConfig, configs []TrackConfig) (*Engine, error) {
 	}
 	cfg.ViewerURL = strings.TrimRight(cfg.ViewerURL, "/")
 	e := &Engine{cfg: cfg, tracks: selected, routes: map[string]Route{},
-		slots: make(chan struct{}, ioSlots), writers: map[string]chan struct{}{}}
+		slots: make(chan struct{}, ioSlots)}
 	for name, track := range selected {
-		e.writers[filepath.Clean(track.Root)] = make(chan struct{}, 1)
 		for action, v := range verbs {
 			if !track.ReadOnly || !v.write {
 				e.routes[name+"_"+action] = Route{name, action, v.write}
@@ -175,11 +177,13 @@ func (e *Engine) unknownTrack() error {
 }
 
 // run opens the folder of an admitted route for work. Writes to one folder run
-// one at a time, across all processes.
+// one at a time, across all processes. Before a write holds the lock it has
+// changed nothing, and once ctx has ended it starts no effect.
 func (e *Engine) run(ctx context.Context, timeout time.Duration, route Route, work func(context.Context, *operation) (any, error)) (any, error) {
 	if err := e.cfg.Authorize(ctx, Target{Route: route}); err != nil {
 		return nil, err
 	}
+	var locked atomic.Bool
 	value, err := runIO(ctx, timeout, e.slots, func(ctx context.Context) (any, error) {
 		jail, err := openJail(e.tracks[route.Track].Root)
 		if err != nil {
@@ -190,21 +194,17 @@ func (e *Engine) run(ctx context.Context, timeout time.Duration, route Route, wo
 		if !route.Write {
 			return work(ctx, op)
 		}
-		root := filepath.Clean(op.track.Root)
-		select {
-		case e.writers[root] <- struct{}{}:
-			defer func() { <-e.writers[root] }()
-		case <-ctx.Done():
-			return nil, ctx.Err()
-		}
-		lock, err := e.cfg.Ledger.Lock(ctx, root)
+		wait, cancel := context.WithTimeout(ctx, lockWait)
+		defer cancel()
+		lock, err := e.cfg.Ledger.Lock(wait, filepath.Clean(op.track.Root))
 		if err != nil {
 			return nil, err
 		}
 		defer lock.Close()
+		locked.Store(true)
 		return work(ctx, op)
 	})
-	if route.Write && errors.Is(err, errAbandoned) {
+	if locked.Load() && errors.Is(err, errAbandoned) {
 		return nil, errors.Join(ErrUnknown, err)
 	}
 	return value, explain(err)

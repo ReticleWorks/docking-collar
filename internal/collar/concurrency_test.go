@@ -6,9 +6,11 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
+	"syscall"
 	"testing"
 )
 
@@ -178,4 +180,53 @@ func TestServersShareReceiptsAndFolders(t *testing.T) {
 	if state := f.receipt(t, base.string("action_id"), routes[0]...); state != "OBSERVED" {
 		t.Fatalf("the server has the receipt state %q", state)
 	}
+}
+
+func TestBusyFolderIsNotAnUnknownOutcome(t *testing.T) {
+	f := setup(t)
+	here := []string{"--http", f.serve(t).url}
+	f.must(t, "workspace_write_file", object{"path": "a.txt", "content": "before"}, here...)
+	locks, err := filepath.Glob(f.path("state", "folder-*.lock"))
+	if err != nil || len(locks) != 1 {
+		t.Fatalf("the folder locks: %v %v", locks, err)
+	}
+	other, err := os.Open(locks[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer other.Close()
+	if err := syscall.Flock(int(other.Fd()), syscall.LOCK_EX); err != nil {
+		t.Fatal(err)
+	}
+	late := object{"path": "a.txt", "content": "after", "operation_id": "late"}
+	got := f.refused(t, "Nothing changed", "workspace_write_file", late, here...)
+	if got.string("error.code") != "CALL_RETRY" || got.field("error.retryable") != true {
+		t.Fatalf("a busy folder: %v", got.Structured)
+	}
+	if content := f.file(t, "workspace", "a.txt"); content != "before" {
+		t.Fatalf("a busy call wrote %q", content)
+	}
+	if err := syscall.Flock(int(other.Fd()), syscall.LOCK_UN); err != nil {
+		t.Fatal(err)
+	}
+	f.must(t, "workspace_write_file", late, here...)
+	if content := f.file(t, "workspace", "a.txt"); content != "after" {
+		t.Fatalf("the repeat wrote %q", content)
+	}
+}
+
+func TestWritableFoldersMayNotOverlap(t *testing.T) {
+	f := setup(t)
+	folders := func(readOnly bool) {
+		f.configure(t, func(doc object) {
+			doc["tracks"] = []object{{"name": "workspace", "root": "workspace"}, {"name": "notes", "root": "workspace/notes", "read_only": readOnly}}
+		})
+	}
+	if err := os.Mkdir(f.path("workspace", "notes"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	folders(false)
+	requireFailure(t, "overlap", "list", "--config", f.config)
+	folders(true)
+	requireRun(t, "list", "--config", f.config)
 }

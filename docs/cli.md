@@ -29,7 +29,7 @@ Common options:
 
 Servers, stdio clients and commands can all run at the same time with one configuration.
 Each takes a short lock while it saves a receipt or writes to a folder. If another process
-holds a lock for too long, the call fails without a change, and you can repeat it.
+holds a lock for too long, the call fails with `CALL_RETRY` and changes nothing.
 
 `doctor`, `list`, `describe` and `functions` never write.
 [File transfer links](transfers.md) come only from a server over HTTP, so `call` needs

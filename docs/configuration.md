@@ -69,7 +69,8 @@ call holds about 750 KB. Larger files go through [transfer links](transfers.md).
 
 Several `collar` processes can use the same configuration at once. Writes to one folder run
 one at a time across all processes that share its `audit_dir`, so `expected_sha256` admits
-only one of two writers. Other programs do not take part in this.
+only one of two writers. Other programs do not take part in this. For the
+same reason, two folders that agents can write to may not overlap, unless one is `read_only`.
 
 Do not share a folder that contains `collar.json`, `policy.json`, a catalog, a key, the
 file of a [secret reference](#secrets) or an `audit_dir`. The server refuses to start

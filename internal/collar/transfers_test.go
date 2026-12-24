@@ -37,6 +37,7 @@ func TestFileTransfers(t *testing.T) {
 	if f.file(t, "workspace", "new", "data.bin") != content {
 		t.Fatal("the upload changed the content")
 	}
+	written := f.file(t, "state", "receipts.jsonl")
 	down := link(download, object{"track": "workspace", "path": "new/data.bin"})
 	if down.field("size") != float64(len(content)) {
 		t.Fatalf("size: %v", down.Structured)
@@ -76,9 +77,12 @@ func TestFileTransfers(t *testing.T) {
 			time.Sleep(100 * time.Millisecond)
 		}
 		token := used.string("url")[strings.LastIndex(used.string("url"), "/")+1:]
-		if len(token) != 43 || strings.Contains(s.log.String()+f.file(t, "state", "receipts.jsonl"), token) {
+		if len(token) != 43 || strings.Contains(s.log.String()+written+f.file(t, "state", "denials.jsonl"), token) {
 			t.Error("a ticket is short, or it was logged")
 		}
+	}
+	if f.file(t, "state", "receipts.jsonl") != written {
+		t.Error("downloads use up the receipts of writes")
 	}
 	if tools := requireRun(t, "list", "--config", f.config); strings.Contains(tools, "file_transfer") {
 		t.Error("a command without a server offers links")

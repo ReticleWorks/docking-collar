@@ -52,8 +52,8 @@ const (
 	receiptLog   = "receipts.jsonl"
 	denialLog    = "denials.jsonl"
 	denialLogOld = "denials.old.jsonl"
-	// Denials live in their own rotating log, so a refused caller can never use
-	// up the receipts that later writes need.
+	// Refused writes and downloads change nothing. They live in their own
+	// rotating log, so they can never use up the receipts that writes need.
 	denialLogLimit = 2 << 20
 
 	// lockWait bounds the wait for another process, which holds the lock only
@@ -206,14 +206,15 @@ func (s *Local) refresh() (complete bool, err error) {
 			return false, nil
 		}
 		var event Receipt
-		invalid := fmt.Errorf("%s has an invalid receipt at byte %d", receiptLog, s.read)
-		if json.Unmarshal(line, &event) != nil || !validReceipt(event) {
-			return false, invalid
-		}
+		valid := json.Unmarshal(line, &event) == nil && validReceipt(event)
 		previous, found := s.receipts[event.ID]
-		if event.State == pending && (found || len(s.receipts) >= localReceiptLimit) || event.State != pending &&
-			(!found || previous.State != pending || !sameIntent(previous, event)) {
-			return false, invalid
+		if event.State == pending {
+			valid = valid && !found && len(s.receipts) < localReceiptLimit
+		} else {
+			valid = valid && found && previous.State == pending && sameIntent(previous, event)
+		}
+		if !valid {
+			return false, fmt.Errorf("%s has an invalid receipt at byte %d", receiptLog, s.read)
 		}
 		s.receipts[event.ID] = event
 		s.read += int64(len(line))
@@ -221,10 +222,10 @@ func (s *Local) refresh() (complete bool, err error) {
 	return true, nil
 }
 
-// refusal finds a refused write. It looks in the current log first, so a
-// rotation by another process cannot hide a record. The log holds no pending
-// effect, so an unreadable line is skipped.
-func (s *Local) refusal(id string) (Receipt, bool) {
+// recorded finds a receipt that Record saved. It looks in the current log first,
+// so a rotation by another process cannot hide a record. The log holds no
+// pending effect, so an unreadable line is skipped.
+func (s *Local) recorded(id string) (Receipt, bool) {
 	for _, name := range []string{denialLog, denialLogOld} {
 		file, err := s.openLog(name, os.O_RDONLY)
 		if err != nil {
@@ -234,7 +235,7 @@ func (s *Local) refusal(id string) (Receipt, bool) {
 		scanner := bufio.NewScanner(file)
 		for scanner.Scan() {
 			var event Receipt
-			if json.Unmarshal(scanner.Bytes(), &event) == nil && event.ID == id && validReceipt(event) && event.State == Refused {
+			if json.Unmarshal(scanner.Bytes(), &event) == nil && event.ID == id && validReceipt(event) && terminal(event.State) {
 				return event, true
 			}
 		}
@@ -293,13 +294,13 @@ func (s *Local) Finish(ctx context.Context, receipt Receipt, state Outcome) erro
 	})
 }
 
-// Deny records a write that policy or arguments refused before any effect. The
-// refusal stands whether or not the record can be saved.
-func (s *Local) Deny(receipt Receipt) error {
+// Record saves the final receipt of a call that changed nothing: a refused write
+// or a download. The outcome stands whether or not the record can be saved.
+func (s *Local) Record(receipt Receipt, state Outcome) error {
 	return s.exclusive(context.Background(), func() error {
-		receipt.State, receipt.Time = Refused, time.Now().UTC().Format(time.RFC3339Nano)
+		receipt.State, receipt.Time = state, time.Now().UTC().Format(time.RFC3339Nano)
 		raw, err := json.Marshal(receipt)
-		if err != nil || !validReceipt(receipt) {
+		if err != nil || !validReceipt(receipt) || !terminal(state) {
 			return ErrUnavailable
 		}
 		if info, err := s.root.Lstat(denialLog); err == nil && info.Size() >= denialLogLimit {
@@ -329,7 +330,7 @@ func (s *Local) Query(ctx context.Context, actor, id string) (Receipt, bool, err
 	}
 	receipt, ok := s.receipts[id]
 	if !ok {
-		receipt, ok = s.refusal(id)
+		receipt, ok = s.recorded(id)
 	}
 	if !ok || receipt.Actor != actor {
 		return Receipt{}, false, nil

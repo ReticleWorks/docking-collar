@@ -60,7 +60,7 @@ Some web clients cannot send a key that you choose. For them, `collar` can act a
 OAuth 2.1 server: the client opens an approval page in your browser, you enter a secret and
 pick an agent, and the client gets a token for that agent. This is off until you enable it.
 
-1. **Make the approval secret.** It needs at least 16 characters.
+1. **Make the approval secret.** It needs at least 32 characters, so make a random one.
 
    ```sh
    umask 077
@@ -101,7 +101,8 @@ Callback addresses, as each product documents them in December 2026:
 What it does and does not do:
 
 - A client registers itself, but only with an address in `redirect_uris`. PKCE with S256 is
-  required. A code works once, for 60 seconds.
+  required. A code works once, for 60 seconds. If it is
+  used again, the token it gave ends.
 - A token is a random key for one agent and holds no grant. The policy decides on every
   call, so revoking the agent stops its tokens at once. A client can also revoke its own.
 - Tokens live in memory only. After a restart, or when a token expires, you approve again.

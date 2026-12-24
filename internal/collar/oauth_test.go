@@ -16,7 +16,7 @@ const (
 	issuer         = "https://collar.example"
 	callback       = "https://client.example/callback"
 	otherCallback  = "https://client.example/other"
-	approvalSecret = "correct horse battery staple"
+	approvalSecret = "correct horse battery staple, twice over"
 	verifier       = "a-code-verifier-that-is-long-enough-for-rfc-7636"
 )
 
@@ -227,11 +227,18 @@ func TestOAuthRefusals(t *testing.T) {
 	}
 	code := c.approve()
 	token := c.exchange(code, nil).field(t, "access_token")
+	if got := c.call(token, "documents_list", "{}"); got.status != 200 {
+		t.Errorf("a fresh token: %d", got.status)
+	}
 	if got := c.exchange(code, nil); got.status != 400 || got.field(t, "error") != "invalid_grant" {
 		t.Errorf("a replayed code: %d %s", got.status, got.body)
 	}
+	if got := c.call(token, "documents_list", "{}"); got.status != 401 {
+		t.Errorf("the token of a replayed code: %d", got.status)
+	}
+	token = c.exchange(c.approve(), nil).field(t, "access_token")
 	if got := c.call(token, "documents_list", "{}"); got.status != 200 {
-		t.Errorf("a fresh token: %d", got.status)
+		t.Errorf("a second login: %d", got.status)
 	}
 	time.Sleep(3100 * time.Millisecond)
 	if got := c.call(token, "documents_list", "{}"); got.status != 401 {
@@ -265,11 +272,11 @@ func TestOAuthIsOffByDefault(t *testing.T) {
 		"oauth.redirect_uris":     {"redirect_uris": []string{}},
 		"must be a full https":    {"redirect_uris": []string{"http://client.example/callback"}},
 		"approval_secret_ref and": {"agents": []string{}},
-		"at least 16":             {"approval_secret_ref": "file:" + f.path("keys", "short.key")},
+		"at least 32":             {"approval_secret_ref": "file:" + f.path("keys", "short.key")},
 		"an agent could reach it": {"approval_secret_ref": "file:" + f.path("workspace", "approval.key")},
 		"oauth.token_seconds":     {"token_seconds": 1 << 30},
 	} {
-		if err := os.WriteFile(f.path("keys", "short.key"), []byte("short"), 0o600); err != nil {
+		if err := os.WriteFile(f.path("keys", "short.key"), []byte(strings.Repeat("x", 31)), 0o600); err != nil {
 			t.Fatal(err)
 		}
 		f.allowOAuth(t, change)

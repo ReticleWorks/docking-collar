@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"errors"
+	"maps"
 	"sync"
 	"time"
 )
@@ -63,6 +64,13 @@ func (v *vault[T]) find(token string) (T, bool) {
 		return none, false
 	}
 	return item.value, true
+}
+
+// drop removes every value that match accepts.
+func (v *vault[T]) drop(match func(T) bool) {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	maps.DeleteFunc(v.items, func(_ [sha256.Size]byte, item vaultItem[T]) bool { return match(item.value) })
 }
 
 // take removes the value that it returns, so only one caller can get it. A

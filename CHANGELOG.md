@@ -20,6 +20,7 @@ version can change the configuration.
 - A local `collar call` can write while a server runs.
 - `expected_sha256` also holds between processes that share an `audit_dir`.
 - A request with a wrong `Host` header gets status 403 for every path.
+- Two folders that agents can write to may not overlap. The server refuses to start.
 
 ### Upgrading
 

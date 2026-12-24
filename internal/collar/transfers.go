@@ -249,9 +249,6 @@ func (t *transfers) download(ctx context.Context, w http.ResponseWriter, link ti
 	}
 	defer file.Close()
 	info, err := file.Stat()
-	if err == nil {
-		err = link.call.write.reserve(ctx)
-	}
 	if err != nil {
 		t.fail(ctx, w, link, err)
 		return
@@ -266,7 +263,10 @@ func (t *transfers) download(ctx context.Context, w http.ResponseWriter, link ti
 	if _, err := io.CopyN(w, file, info.Size()); err != nil {
 		state = audit.Unknown // the client has a part of the file
 	}
-	_ = link.call.write.finish(ctx, state) // a receipt that is not saved is logged
+	receipt := link.call.write.receipt
+	if err := link.call.write.journal.Record(receipt, state); err != nil {
+		t.app.unsaved(receipt, err)
+	}
 }
 
 // fail answers for a link that moved nothing, and leaves its receipt.

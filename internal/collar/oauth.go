@@ -23,7 +23,7 @@ const (
 	codeLife            = time.Minute
 	defaultTokenSeconds = 12 * 60 * 60
 	maxTokenSeconds     = 30 * 24 * 60 * 60
-	minApprovalSecret   = 16
+	minApprovalSecret   = 32
 	// maxRedirects also bounds the clients that can register, because a client
 	// is one selection of these addresses.
 	maxRedirects = 10
@@ -46,14 +46,22 @@ type oauthDoor struct {
 	config OAuth
 	secret [sha256.Size]byte
 	codes  vault[authorization]
-	tokens vault[string] // the agent
+	tokens vault[access]
 
-	mu      sync.Mutex
+	mu      sync.Mutex          // guards clients, and each exchange of a code
 	clients map[string][]string // redirect URIs by client_id
 }
 
 // authorization is what one approval allows its code to be exchanged for.
 type authorization struct{ client, redirect, challenge, agent string }
+
+// access is what a token stands for, with the hash of the code it came from.
+type access struct {
+	agent string
+	code  [sha256.Size]byte
+}
+
+var errInvalidGrant = errors.New("the code is unknown, used or expired, or it does not match the client, the redirect_uri or the code_verifier")
 
 func (a *application) registerOAuth(ctx context.Context) error {
 	secret, err := a.credential(ctx, a.config.OAuth.ApprovalSecretRef)
@@ -76,7 +84,10 @@ func (a *application) registerOAuth(ctx context.Context) error {
 	routes.HandleFunc("POST /oauth/authorize", d.handleAuthorize)
 	routes.HandleFunc("POST /oauth/token", d.handleToken)
 	routes.HandleFunc("POST /oauth/revoke", d.handleRevoke)
-	a.server.Issued = d.tokens.find
+	a.server.Issued = func(token string) (string, bool) {
+		issued, ok := d.tokens.find(token)
+		return issued.agent, ok
+	}
 	a.server.Challenge = fmt.Sprintf("Bearer resource_metadata=%q", d.config.Issuer+resourceMetadata+mcp.EndpointPath)
 	return nil
 }
@@ -258,7 +269,29 @@ func (d *oauthDoor) isResource(resource string) bool {
 	return resource == "" || resource == d.resource()
 }
 
-// handleToken exchanges a code. Any attempt uses the code up.
+// exchange turns a code into a token. Any attempt uses the code up. A code that
+// comes back may be stolen, so the token it gave ends as well. Exchanges run one
+// at a time, so a second attempt always finds the token of the first.
+func (d *oauthDoor) exchange(q map[string]string) (string, error) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	code := sha256.Sum256([]byte(q["code"]))
+	granted, ok := d.codes.take(q["code"], func(authorization) bool { return true })
+	if !ok {
+		d.tokens.drop(func(issued access) bool { return issued.code == code })
+		return "", errInvalidGrant
+	}
+	sum := sha256.Sum256([]byte(q["code_verifier"]))
+	challenge := base64.RawURLEncoding.EncodeToString(sum[:])
+	if granted.client != q["client_id"] || granted.redirect != q["redirect_uri"] || !codeVerifier.MatchString(q["code_verifier"]) ||
+		subtle.ConstantTimeCompare([]byte(challenge), []byte(granted.challenge)) != 1 {
+		return "", errInvalidGrant
+	}
+	token, _, err := d.tokens.issue(granted.agent, access{granted.agent, code}, time.Duration(d.config.TokenSeconds)*time.Second)
+	return token, err
+}
+
+// handleToken answers a token request.
 func (d *oauthDoor) handleToken(w http.ResponseWriter, r *http.Request) {
 	q, err := oauthParameters(w, r)
 	switch {
@@ -275,15 +308,11 @@ func (d *oauthDoor) handleToken(w http.ResponseWriter, r *http.Request) {
 		oauthError(w, http.StatusBadRequest, "invalid_target", "The resource is not served here.")
 		return
 	}
-	granted, ok := d.codes.take(q["code"], func(authorization) bool { return true })
-	sum := sha256.Sum256([]byte(q["code_verifier"]))
-	challenge := base64.RawURLEncoding.EncodeToString(sum[:])
-	if !ok || granted.client != q["client_id"] || granted.redirect != q["redirect_uri"] || !codeVerifier.MatchString(q["code_verifier"]) ||
-		subtle.ConstantTimeCompare([]byte(challenge), []byte(granted.challenge)) != 1 {
-		oauthError(w, http.StatusBadRequest, "invalid_grant", "The code is unknown, used or expired, or it does not match the client, the redirect_uri or the code_verifier.")
+	token, err := d.exchange(q)
+	if errors.Is(err, errInvalidGrant) {
+		oauthError(w, http.StatusBadRequest, "invalid_grant", err.Error())
 		return
 	}
-	token, _, err := d.tokens.issue(granted.agent, granted.agent, time.Duration(d.config.TokenSeconds)*time.Second)
 	if err != nil {
 		oauthError(w, http.StatusServiceUnavailable, "temporarily_unavailable", "This agent has too many live tokens.")
 		return
@@ -298,7 +327,7 @@ func (d *oauthDoor) handleRevoke(w http.ResponseWriter, r *http.Request) {
 		oauthError(w, http.StatusBadRequest, "invalid_request", "The form needs one token.")
 		return
 	}
-	d.tokens.take(q["token"], func(string) bool { return true })
+	d.tokens.take(q["token"], func(access) bool { return true })
 	w.WriteHeader(http.StatusOK)
 }
 

@@ -47,12 +47,14 @@ with the same `operation_id`, it gets the first receipt back and nothing runs ag
 
 A receipt holds the agent, the tool, a hash of the arguments, the state and the
 time. It never holds the arguments. `receipts.jsonl` takes 10,000 writes, and then
-further writes are refused until you start a new `audit_dir`. Refused writes go to
-`denials.jsonl`, which rotates at 2 MiB, so refusals can never fill the first file.
+further writes are refused until you start a new `audit_dir`. Refused writes and
+finished downloads go to `denials.jsonl`, which rotates at 2 MiB, so they can never fill the
+first file. Their oldest receipts are lost over time.
 
 Several processes can share an `audit_dir`. Each append takes a file lock and first reads
 what the others added, so records never mix and an `operation_id` runs once across all of
-them. A second lock, one for each folder, lets one process at a time change its files. The
+them. A second lock, one for each folder, lets one write at a time change its files. A
+write that waits for it longer than 5 seconds gets `CALL_RETRY`, and nothing has changed. The
 `.lock` files in `audit_dir` are empty and can stay. New content always goes to a temporary
 file first, which then replaces the old one in a single step.
 

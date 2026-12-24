@@ -169,6 +169,9 @@ func (a *application) fileFailure(ctx context.Context, call *fileCall, id string
 			return result
 		}
 	}
+	if errors.Is(err, audit.ErrBusy) {
+		return busy(id)
+	}
 	var missing denial
 	if errors.As(err, &missing) {
 		if call.write != nil && !call.write.started {
