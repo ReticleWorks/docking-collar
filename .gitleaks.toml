@@ -1,0 +1,12 @@
+# Gitleaks reads this file from the root of the repository.
+[extend]
+useDefault = true
+
+# The redaction test needs a value that looks like a key. This excuses that one
+# made-up value, in that one file, from one rule.
+[[allowlists]]
+description = "Made-up API key in the redaction test"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''(^|/)internal/collar/services_test\.go$''']
+regexes = ['''^0123456789abcdef$''']
