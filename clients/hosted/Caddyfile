@@ -1,0 +1,11 @@
+# HTTPS for web and cloud agents. Caddy gets the certificate itself.
+# Also set "allowed_hosts": ["collar.example.com"] in collar.json. A client that sends
+# a key needs one of its own, with "network": "public" in policy.json. A client that logs
+# in with OAuth needs the "oauth" settings in collar.json, and no key.
+collar.example.com {
+	@collar path /connector/mcp /transfers/* /oauth/* /.well-known/oauth-*
+	handle @collar {
+		reverse_proxy 127.0.0.1:8787
+	}
+	respond 404
+}

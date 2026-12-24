@@ -1,0 +1,250 @@
+{
+  "provider": {
+    "id": "x",
+    "origin": "https://api.x.com",
+    "credential": {"ref": "env:X_ACCESS_TOKEN"},
+    "credential_header": "Authorization",
+    "credential_prefix": "Bearer ",
+    "bounds": {
+      "timeout_ms": 20000,
+      "request_bytes": 16384,
+      "response_bytes": 1048576,
+      "pages": 1,
+      "requests_per_minute": 10
+    }
+  },
+  "routes": [
+    {
+      "name": "x_get_me",
+      "operation": "get_me",
+      "description": "Read the account behind a user token.",
+      "effect": "read",
+      "method": "GET",
+      "path": "/2/users/me",
+      "query": {"user.fields": "user_fields"},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user_fields": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 69,
+            "enum": ["created_at,description,location,name,public_metrics,username,verified"],
+            "default": "created_at,description,location,name,public_metrics,username,verified"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "x_search_recent",
+      "operation": "search_recent",
+      "description": "Search posts of the last 7 days with X operators, such as \"nats jetstream\" -is:retweet lang:en. X bills for each post returned.",
+      "effect": "read",
+      "method": "GET",
+      "path": "/2/tweets/search/recent",
+      "query": {
+        "query": "query",
+        "max_results": "limit",
+        "sort_order": "sort_order",
+        "until_id": "until_id",
+        "post.fields": "post_fields",
+        "expansions": "expansions",
+        "user.fields": "user_fields"
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "query": {"type": "string", "minLength": 1, "maxLength": 512},
+          "limit": {"type": "integer", "minimum": 10, "maximum": 50, "default": 10},
+          "sort_order": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 9,
+            "enum": ["recency", "relevancy"],
+            "default": "recency"
+          },
+          "until_id": {"type": "string", "minLength": 1, "maxLength": 19, "pattern": "^[0-9]{1,19}$"},
+          "post_fields": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 51,
+            "enum": ["created_at,conversation_id,lang,public_metrics,text"],
+            "default": "created_at,conversation_id,lang,public_metrics,text"
+          },
+          "expansions": {"type": "string", "minLength": 1, "maxLength": 9, "enum": ["author_id"], "default": "author_id"},
+          "user_fields": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 37,
+            "enum": ["username,name,verified,public_metrics"],
+            "default": "username,name,verified,public_metrics"
+          }
+        },
+        "required": ["query"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "x_count_recent",
+      "operation": "count_recent",
+      "description": "Count matching posts of the last 7 days without reading them.",
+      "effect": "read",
+      "method": "GET",
+      "path": "/2/tweets/counts/recent",
+      "query": {"query": "query", "granularity": "granularity"},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "query": {"type": "string", "minLength": 1, "maxLength": 512},
+          "granularity": {"type": "string", "minLength": 1, "maxLength": 4, "enum": ["day", "hour"], "default": "day"}
+        },
+        "required": ["query"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "x_get_post",
+      "operation": "get_post",
+      "description": "Read one post by its numeric ID.",
+      "effect": "read",
+      "method": "GET",
+      "path": "/2/tweets/{post}",
+      "query": {"post.fields": "post_fields", "expansions": "expansions", "user.fields": "user_fields"},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "post": {"type": "string", "minLength": 1, "maxLength": 19, "pattern": "^[0-9]{1,19}$"},
+          "post_fields": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 51,
+            "enum": ["created_at,conversation_id,lang,public_metrics,text"],
+            "default": "created_at,conversation_id,lang,public_metrics,text"
+          },
+          "expansions": {"type": "string", "minLength": 1, "maxLength": 9, "enum": ["author_id"], "default": "author_id"},
+          "user_fields": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 37,
+            "enum": ["username,name,verified,public_metrics"],
+            "default": "username,name,verified,public_metrics"
+          }
+        },
+        "required": ["post"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "x_get_user",
+      "operation": "get_user",
+      "description": "Look up an account by username, without the @. Gives the numeric ID that list_user_posts takes.",
+      "effect": "read",
+      "method": "GET",
+      "path": "/2/users/by/username/{username}",
+      "query": {"user.fields": "user_fields"},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "username": {"type": "string", "minLength": 1, "maxLength": 15, "pattern": "^[A-Za-z0-9_]{1,15}$"},
+          "user_fields": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 69,
+            "enum": ["created_at,description,location,name,public_metrics,username,verified"],
+            "default": "created_at,description,location,name,public_metrics,username,verified"
+          }
+        },
+        "required": ["username"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "x_list_user_posts",
+      "operation": "list_user_posts",
+      "description": "List recent posts of an account by numeric user ID. X bills for each post returned.",
+      "effect": "read",
+      "method": "GET",
+      "path": "/2/users/{user}/tweets",
+      "query": {"max_results": "limit", "exclude": "exclude", "until_id": "until_id", "post.fields": "post_fields"},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user": {"type": "string", "minLength": 1, "maxLength": 19, "pattern": "^[0-9]{1,19}$"},
+          "limit": {"type": "integer", "minimum": 5, "maximum": 50, "default": 10},
+          "exclude": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 16,
+            "enum": ["replies", "retweets", "replies,retweets"],
+            "default": "retweets"
+          },
+          "until_id": {"type": "string", "minLength": 1, "maxLength": 19, "pattern": "^[0-9]{1,19}$"},
+          "post_fields": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 51,
+            "enum": ["created_at,conversation_id,lang,public_metrics,text"],
+            "default": "created_at,conversation_id,lang,public_metrics,text"
+          }
+        },
+        "required": ["user"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "x_create_post",
+      "operation": "create_post",
+      "description": "Publish a post. It is public at once.",
+      "effect": "destructive",
+      "method": "POST",
+      "path": "/2/tweets",
+      "body": {"text": "text"},
+      "input_schema": {
+        "type": "object",
+        "properties": {"text": {"type": "string", "minLength": 1, "maxLength": 4000}},
+        "required": ["text"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "x_reply",
+      "operation": "reply",
+      "description": "Publish a reply. Example: reply {\"in_reply_to_tweet_id\":\"123\"}.",
+      "effect": "destructive",
+      "method": "POST",
+      "path": "/2/tweets",
+      "body": {"text": "text", "reply": "reply"},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "text": {"type": "string", "minLength": 1, "maxLength": 4000},
+          "reply": {
+            "type": "object",
+            "properties": {
+              "in_reply_to_tweet_id": {"type": "string", "minLength": 1, "maxLength": 19, "pattern": "^[0-9]{1,19}$"}
+            },
+            "required": ["in_reply_to_tweet_id"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["text", "reply"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "x_delete_post",
+      "operation": "delete_post",
+      "description": "Delete one of your own posts for good.",
+      "effect": "destructive",
+      "method": "DELETE",
+      "path": "/2/tweets/{post}",
+      "input_schema": {
+        "type": "object",
+        "properties": {"post": {"type": "string", "minLength": 1, "maxLength": 19, "pattern": "^[0-9]{1,19}$"}},
+        "required": ["post"],
+        "additionalProperties": false
+      }
+    }
+  ]
+}

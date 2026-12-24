@@ -1,0 +1,66 @@
+{
+  "provider": {
+    "id": "crossref",
+    "origin": "https://api.crossref.org",
+    "public": true,
+    "bounds": {
+      "timeout_ms": 20000,
+      "request_bytes": 16384,
+      "response_bytes": 1048576,
+      "pages": 1,
+      "requests_per_minute": 30
+    }
+  },
+  "routes": [
+    {
+      "name": "crossref_search",
+      "operation": "search",
+      "description": "Search Crossref works by title, author or topic. Returns compact citation fields.",
+      "effect": "read",
+      "method": "GET",
+      "path": "/works",
+      "query": {"query": "query", "rows": "limit", "offset": "offset", "select": "fields"},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "query": {"type": "string", "minLength": 1, "maxLength": 300},
+          "limit": {"type": "integer", "minimum": 1, "maximum": 20, "default": 5},
+          "offset": {"type": "integer", "minimum": 0, "maximum": 1000, "default": 0},
+          "fields": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 77,
+            "enum": ["DOI,title,author,issued,container-title,type,publisher,is-referenced-by-count"],
+            "default": "DOI,title,author,issued,container-title,type,publisher,is-referenced-by-count"
+          }
+        },
+        "required": ["query"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "crossref_get_doi",
+      "operation": "get_doi",
+      "description": "Look up citation fields for one DOI. Write it as doi:10.1038/nature14539.",
+      "effect": "read",
+      "method": "GET",
+      "path": "/works",
+      "query": {"filter": "doi", "select": "fields"},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "doi": {"type": "string", "minLength": 1, "maxLength": 200, "pattern": "^doi:10\\.[0-9]{4,9}/[^,\\s]+$"},
+          "fields": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 77,
+            "enum": ["DOI,title,author,issued,container-title,type,publisher,is-referenced-by-count"],
+            "default": "DOI,title,author,issued,container-title,type,publisher,is-referenced-by-count"
+          }
+        },
+        "required": ["doi"],
+        "additionalProperties": false
+      }
+    }
+  ]
+}

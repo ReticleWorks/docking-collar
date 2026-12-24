@@ -1,0 +1,61 @@
+{
+  "provider": {
+    "id": "depsdev",
+    "origin": "https://api.deps.dev",
+    "public": true,
+    "bounds": {
+      "timeout_ms": 20000,
+      "request_bytes": 16384,
+      "response_bytes": 2097152,
+      "pages": 1,
+      "requests_per_minute": 60
+    }
+  },
+  "routes": [
+    {
+      "name": "depsdev_get_package",
+      "operation": "get_package",
+      "description": "List the published versions of one package.",
+      "effect": "read",
+      "method": "GET",
+      "path": "/v3/systems/{system}/packages/{package}",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "system": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8,
+            "enum": ["npm", "pypi", "cargo", "maven", "nuget", "rubygems", "go"]
+          },
+          "package": {"type": "string", "minLength": 1, "maxLength": 214, "pattern": "^[A-Za-z0-9_.:-]+$"}
+        },
+        "required": ["system", "package"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "depsdev_get_version",
+      "operation": "get_version",
+      "description": "Read the licenses, known advisory IDs, publish date and source repository of one exact version. Maven names use group:artifact.",
+      "effect": "read",
+      "method": "GET",
+      "path": "/v3/systems/{system}/packages/{package}/versions/{version}",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "system": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8,
+            "enum": ["npm", "pypi", "cargo", "maven", "nuget", "rubygems", "go"]
+          },
+          "package": {"type": "string", "minLength": 1, "maxLength": 214, "pattern": "^[A-Za-z0-9_.:-]+$"},
+          "version": {"type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[A-Za-z0-9_.+!-]+$"}
+        },
+        "required": ["system", "package", "version"],
+        "additionalProperties": false
+      }
+    }
+  ]
+}

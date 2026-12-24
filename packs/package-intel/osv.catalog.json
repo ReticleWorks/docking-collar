@@ -1,0 +1,32 @@
+{
+  "provider": {
+    "id": "osv",
+    "origin": "https://api.osv.dev",
+    "public": true,
+    "bounds": {
+      "timeout_ms": 20000,
+      "request_bytes": 16384,
+      "response_bytes": 1048576,
+      "pages": 1,
+      "requests_per_minute": 60
+    }
+  },
+  "routes": [
+    {
+      "name": "osv_get_advisory",
+      "operation": "get_advisory",
+      "description": "Read one vulnerability record by OSV, GHSA, CVE, PYSEC, RUSTSEC or GO ID, with affected and fixed versions.",
+      "effect": "read",
+      "method": "GET",
+      "path": "/v1/vulns/{advisory}",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "advisory": {"type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[A-Za-z]+-[A-Za-z0-9-]+$"}
+        },
+        "required": ["advisory"],
+        "additionalProperties": false
+      }
+    }
+  ]
+}

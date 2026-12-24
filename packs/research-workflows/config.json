@@ -1,0 +1,9 @@
+{
+  "tracks": [
+    {"name": "sources", "root": "sources", "read_only": true},
+    {"name": "runs", "root": "runs"},
+    {"name": "findings", "root": "findings"},
+    {"name": "reviews", "root": "reviews"}
+  ],
+  "messaging": {"nats_url": "nats://127.0.0.1:4222", "provision": true}
+}

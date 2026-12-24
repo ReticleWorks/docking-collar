@@ -1,0 +1,41 @@
+{
+  "run_id": "2027-01-15-open-access",
+  "question": "Do open access articles get more citations?",
+  "status": "accepted",
+  "created_at": "2027-01-15T09:00:00Z",
+  "updated_at": "2027-01-15T10:20:00Z",
+  "report": "runs/2027-01-15-open-access/report.md",
+  "sources": [
+    {
+      "id": "s1",
+      "title": "The state of OA: a large-scale analysis of the prevalence and impact of Open Access articles",
+      "locator": "https://doi.org/10.7717/peerj.4375",
+      "retrieved_at": "2027-01-15T09:12:00Z",
+      "tool": "openalex_get_doi",
+      "quote": "QUOTE_FROM_THE_SOURCE"
+    }
+  ],
+  "claims": [
+    {
+      "id": "c1",
+      "text": "CLAIM_AS_IT_STANDS_IN_THE_REPORT",
+      "sources": [
+        "s1"
+      ]
+    }
+  ],
+  "reviews": [
+    {
+      "round": 1,
+      "verdict": "rejected",
+      "file": "reviews/2027-01-15-open-access/review-1.md",
+      "reviewed_at": "2027-01-15T09:50:00Z"
+    },
+    {
+      "round": 2,
+      "verdict": "accepted",
+      "file": "reviews/2027-01-15-open-access/review-2.md",
+      "reviewed_at": "2027-01-15T10:20:00Z"
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "mcp_servers": {
+    "docking_collar": {
+      "transport": "stdio",
+      "command": "/path/to/collar",
+      "args": ["serve", "--stdio", "--config", "/path/to/my-collar/collar.json"],
+      "mode": "optional"
+    }
+  }
+}

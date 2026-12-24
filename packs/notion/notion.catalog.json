@@ -1,0 +1,387 @@
+{
+  "provider": {
+    "id": "notion",
+    "origin": "https://api.notion.com",
+    "credential": {"ref": "env:NOTION_TOKEN"},
+    "credential_header": "Authorization",
+    "credential_prefix": "Bearer ",
+    "static_headers": {"Notion-Version": "2026-12-01"},
+    "bounds": {
+      "timeout_ms": 20000,
+      "request_bytes": 262144,
+      "response_bytes": 2097152,
+      "pages": 1,
+      "requests_per_minute": 60
+    }
+  },
+  "routes": [
+    {
+      "name": "notion_get_me",
+      "operation": "get_me",
+      "description": "Read the connection behind the token.",
+      "effect": "read",
+      "method": "GET",
+      "path": "/v1/users/me",
+      "input_schema": {"type": "object", "properties": {}, "additionalProperties": false}
+    },
+    {
+      "name": "notion_list_users",
+      "operation": "list_users",
+      "description": "List the people and bots of the workspace.",
+      "effect": "read",
+      "method": "GET",
+      "path": "/v1/users",
+      "query": {"page_size": "limit", "start_cursor": "cursor"},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "limit": {"type": "integer", "minimum": 1, "maximum": 100, "default": 25},
+          "cursor": {"type": "string", "minLength": 1, "maxLength": 200}
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "notion_get_page",
+      "operation": "get_page",
+      "description": "Read the properties of a page. Use read_page for its text.",
+      "effect": "read",
+      "method": "GET",
+      "path": "/v1/pages/{page}",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 36,
+            "pattern": "^[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}$"
+          }
+        },
+        "required": ["page"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "notion_read_page",
+      "operation": "read_page",
+      "description": "Read the content of a page as Markdown.",
+      "effect": "read",
+      "method": "GET",
+      "path": "/v1/pages/{page}/markdown",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 36,
+            "pattern": "^[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}$"
+          }
+        },
+        "required": ["page"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "notion_list_blocks",
+      "operation": "list_blocks",
+      "description": "List the content blocks of a page or block, with their IDs.",
+      "effect": "read",
+      "method": "GET",
+      "path": "/v1/blocks/{block}/children",
+      "query": {"page_size": "limit", "start_cursor": "cursor"},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "block": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 36,
+            "pattern": "^[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}$"
+          },
+          "limit": {"type": "integer", "minimum": 1, "maximum": 100, "default": 25},
+          "cursor": {"type": "string", "minLength": 1, "maxLength": 200}
+        },
+        "required": ["block"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "notion_get_database",
+      "operation": "get_database",
+      "description": "Read a database and the IDs of its data sources.",
+      "effect": "read",
+      "method": "GET",
+      "path": "/v1/databases/{database}",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "database": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 36,
+            "pattern": "^[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}$"
+          }
+        },
+        "required": ["database"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "notion_get_data_source",
+      "operation": "get_data_source",
+      "description": "Read the property names and types of a data source.",
+      "effect": "read",
+      "method": "GET",
+      "path": "/v1/data_sources/{data_source}",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "data_source": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 36,
+            "pattern": "^[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}$"
+          }
+        },
+        "required": ["data_source"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "notion_list_comments",
+      "operation": "list_comments",
+      "description": "List the open comments of a page or block.",
+      "effect": "read",
+      "method": "GET",
+      "path": "/v1/comments",
+      "query": {"block_id": "block", "page_size": "limit", "start_cursor": "cursor"},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "block": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 36,
+            "pattern": "^[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}$"
+          },
+          "limit": {"type": "integer", "minimum": 1, "maximum": 100, "default": 25},
+          "cursor": {"type": "string", "minLength": 1, "maxLength": 200}
+        },
+        "required": ["block"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "notion_search",
+      "operation": "search",
+      "description": "Find pages and data sources by title. This changes nothing.",
+      "effect": "write",
+      "method": "POST",
+      "path": "/v1/search",
+      "body": {"query": "query", "page_size": "limit", "start_cursor": "cursor"},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "query": {"type": "string", "minLength": 1, "maxLength": 200},
+          "limit": {"type": "integer", "minimum": 1, "maximum": 100, "default": 25},
+          "cursor": {"type": "string", "minLength": 1, "maxLength": 200}
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "notion_query_data_source",
+      "operation": "query_data_source",
+      "description": "List the rows of a data source, with an optional Notion filter and sorts. This changes nothing.",
+      "effect": "write",
+      "method": "POST",
+      "path": "/v1/data_sources/{data_source}/query",
+      "body": {"filter": "filter", "sorts": "sorts", "page_size": "limit", "start_cursor": "cursor"},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "data_source": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 36,
+            "pattern": "^[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}$"
+          },
+          "filter": {"type": "object", "maxProperties": 100, "additionalProperties": true},
+          "sorts": {
+            "type": "array",
+            "items": {"type": "object", "maxProperties": 100, "additionalProperties": true},
+            "maxItems": 5
+          },
+          "limit": {"type": "integer", "minimum": 1, "maximum": 100, "default": 25},
+          "cursor": {"type": "string", "minLength": 1, "maxLength": 200}
+        },
+        "required": ["data_source"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "notion_create_page",
+      "operation": "create_page",
+      "description": "Create a page under a page, or a row in a data source. A row needs properties named as in get_data_source; a page under a page takes only title.",
+      "effect": "write",
+      "method": "POST",
+      "path": "/v1/pages",
+      "body": {"parent": "parent", "properties": "properties", "markdown": "markdown"},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "parent": {
+            "type": "object",
+            "properties": {
+              "page_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 36,
+                "pattern": "^[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}$"
+              },
+              "data_source_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 36,
+                "pattern": "^[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}$"
+              }
+            },
+            "maxProperties": 1,
+            "additionalProperties": false
+          },
+          "properties": {"type": "object", "maxProperties": 100, "additionalProperties": true},
+          "markdown": {"type": "string", "minLength": 1, "maxLength": 100000}
+        },
+        "required": ["parent", "properties"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "notion_update_page",
+      "operation": "update_page",
+      "description": "Change properties of a page or row. Only the properties you pass change.",
+      "effect": "write",
+      "method": "PATCH",
+      "path": "/v1/pages/{page}",
+      "body": {"properties": "properties"},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 36,
+            "pattern": "^[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}$"
+          },
+          "properties": {"type": "object", "maxProperties": 100, "additionalProperties": true}
+        },
+        "required": ["page", "properties"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "notion_append_blocks",
+      "operation": "append_blocks",
+      "description": "Add Notion blocks to the end of a page or block.",
+      "effect": "write",
+      "method": "PATCH",
+      "path": "/v1/blocks/{block}/children",
+      "body": {"children": "children"},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "block": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 36,
+            "pattern": "^[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}$"
+          },
+          "children": {
+            "type": "array",
+            "items": {"type": "object", "maxProperties": 100, "additionalProperties": true},
+            "minItems": 1,
+            "maxItems": 100
+          }
+        },
+        "required": ["block", "children"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "notion_create_comment",
+      "operation": "create_comment",
+      "description": "Comment on a page in Markdown. Example: parent {\"page_id\":\"…\"}.",
+      "effect": "write",
+      "method": "POST",
+      "path": "/v1/comments",
+      "body": {"parent": "parent", "markdown": "markdown"},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "parent": {
+            "type": "object",
+            "properties": {
+              "page_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 36,
+                "pattern": "^[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}$"
+              }
+            },
+            "maxProperties": 1,
+            "additionalProperties": false
+          },
+          "markdown": {"type": "string", "minLength": 1, "maxLength": 20000}
+        },
+        "required": ["parent", "markdown"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "notion_trash_page",
+      "operation": "trash_page",
+      "description": "Move a page and everything under it to the trash.",
+      "effect": "destructive",
+      "method": "PATCH",
+      "path": "/v1/pages/{page}",
+      "body": {"in_trash": "in_trash"},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 36,
+            "pattern": "^[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}$"
+          },
+          "in_trash": {"type": "boolean", "default": true}
+        },
+        "required": ["page"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "notion_delete_block",
+      "operation": "delete_block",
+      "description": "Move one block to the trash.",
+      "effect": "destructive",
+      "method": "DELETE",
+      "path": "/v1/blocks/{block}",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "block": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 36,
+            "pattern": "^[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}$"
+          }
+        },
+        "required": ["block"],
+        "additionalProperties": false
+      }
+    }
+  ]
+}

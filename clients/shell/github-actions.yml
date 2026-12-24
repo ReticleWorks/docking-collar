@@ -1,0 +1,25 @@
+# A CI job that leaves its result in your workspace folder. It needs a server that
+# the runner can reach over HTTPS (see hosted/Caddyfile), and the repository secret
+# COLLAR_BEARER: a key with "network": "public" whose agent may write only
+# "workspace/ci".
+name: Report to Docking Collar
+on:
+  workflow_dispatch:
+permissions: {}
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    env:
+      COLLAR_URL: https://collar.example.com/connector/mcp
+      COLLAR_BEARER: ${{ secrets.COLLAR_BEARER }}
+    steps:
+      - uses: actions/setup-go@v7
+        with:
+          go-version: "1.26"
+      - run: go install github.com/ReticleWorks/docking-collar/cmd/collar@latest
+      - name: Write the report
+        run: |
+          printf 'Run %s finished.\n' "$GITHUB_RUN_ID" |
+            jq -Rs --arg path "ci/$GITHUB_RUN_ID.md" '{path: $path, content: .}' >arguments.json
+          collar init unused >/dev/null    # a command needs a collar.json, also with --http
+          collar call --config unused/collar.json --http "$COLLAR_URL" workspace_write_file "$(cat arguments.json)"

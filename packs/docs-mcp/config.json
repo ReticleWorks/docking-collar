@@ -1,0 +1,86 @@
+{
+  "mcp_services": [
+    {
+      "name": "deepwiki",
+      "url": "https://mcp.deepwiki.com/mcp",
+      "tools": {
+        "read_wiki_structure": {
+          "description": "List the generated documentation topics for a public GitHub repository.",
+          "input_schema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "repoName": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 140,
+                "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"
+              }
+            },
+            "required": ["repoName"]
+          }
+        },
+        "ask_wiki_question": {
+          "description": "Ask a question about a public GitHub repository. The answer is generated; check it against the source.",
+          "input_schema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "repoName": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 140,
+                "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"
+              },
+              "question": {"type": "string", "minLength": 1, "maxLength": 2000}
+            },
+            "required": ["repoName", "question"]
+          }
+        }
+      }
+    },
+    {
+      "name": "mslearn",
+      "url": "https://learn.microsoft.com/api/mcp",
+      "tools": {
+        "microsoft_docs_search": {
+          "description": "Search official Microsoft documentation.",
+          "input_schema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {"query": {"type": "string", "minLength": 1, "maxLength": 500}},
+            "required": ["query"]
+          }
+        },
+        "microsoft_docs_fetch": {
+          "description": "Read one Microsoft documentation page as Markdown. Use a URL from microsoft_docs_search.",
+          "input_schema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "url": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2048,
+                "pattern": "^https://([a-z0-9-]+\\.)*microsoft\\.com/"
+              }
+            },
+            "required": ["url"]
+          }
+        },
+        "microsoft_code_sample_search": {
+          "description": "Search official Microsoft code samples.",
+          "input_schema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "query": {"type": "string", "minLength": 1, "maxLength": 500},
+              "language": {"type": "string", "minLength": 1, "maxLength": 16}
+            },
+            "required": ["query"]
+          }
+        }
+      }
+    }
+  ]
+}

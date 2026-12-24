@@ -1,0 +1,360 @@
+{
+  "provider": {
+    "id": "jira",
+    "origin": "https://your-site.atlassian.net",
+    "credential": {"ref": "env:JIRA_BASIC"},
+    "credential_header": "Authorization",
+    "credential_prefix": "",
+    "bounds": {
+      "timeout_ms": 20000,
+      "request_bytes": 65536,
+      "response_bytes": 1048576,
+      "pages": 1,
+      "requests_per_minute": 60
+    }
+  },
+  "routes": [
+    {
+      "name": "jira_get_me",
+      "operation": "get_me",
+      "description": "Read the account behind the credential.",
+      "effect": "read",
+      "method": "GET",
+      "path": "/rest/api/3/myself",
+      "input_schema": {"type": "object", "properties": {}, "additionalProperties": false}
+    },
+    {
+      "name": "jira_list_projects",
+      "operation": "list_projects",
+      "description": "List projects with their keys.",
+      "effect": "read",
+      "method": "GET",
+      "path": "/rest/api/3/project/search",
+      "query": {"query": "query", "startAt": "start", "maxResults": "limit"},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "query": {"type": "string", "minLength": 1, "maxLength": 100},
+          "start": {"type": "integer", "minimum": 0, "maximum": 10000, "default": 0},
+          "limit": {"type": "integer", "minimum": 1, "maximum": 50, "default": 20}
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "jira_list_issue_types",
+      "operation": "list_issue_types",
+      "description": "List the issue types you can create in a project.",
+      "effect": "read",
+      "method": "GET",
+      "path": "/rest/api/3/issue/createmeta/{project}/issuetypes",
+      "query": {"startAt": "start", "maxResults": "limit"},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "project": {"type": "string", "minLength": 1, "maxLength": 20, "pattern": "^[A-Z][A-Z0-9_]{1,19}$"},
+          "start": {"type": "integer", "minimum": 0, "maximum": 10000, "default": 0},
+          "limit": {"type": "integer", "minimum": 1, "maximum": 50, "default": 20}
+        },
+        "required": ["project"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "jira_find_users",
+      "operation": "find_users",
+      "description": "Find people by name to get the account ID that assign_issue takes.",
+      "effect": "read",
+      "method": "GET",
+      "path": "/rest/api/3/user/search",
+      "query": {"query": "query", "maxResults": "limit"},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "query": {"type": "string", "minLength": 1, "maxLength": 100},
+          "limit": {"type": "integer", "minimum": 1, "maximum": 20, "default": 5}
+        },
+        "required": ["query"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "jira_search",
+      "operation": "search",
+      "description": "Search issues with JQL, such as project = ENG AND statusCategory != Done ORDER BY updated DESC. Pass nextPageToken as page_token for more.",
+      "effect": "read",
+      "method": "GET",
+      "path": "/rest/api/3/search/jql",
+      "query": {"jql": "jql", "maxResults": "limit", "nextPageToken": "page_token", "fields": "fields"},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "jql": {"type": "string", "minLength": 1, "maxLength": 2000},
+          "limit": {"type": "integer", "minimum": 1, "maximum": 50, "default": 20},
+          "page_token": {"type": "string", "minLength": 1, "maxLength": 2000},
+          "fields": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 50,
+            "enum": ["summary,status,issuetype,priority,assignee,updated"],
+            "default": "summary,status,issuetype,priority,assignee,updated"
+          }
+        },
+        "required": ["jql"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "jira_get_issue",
+      "operation": "get_issue",
+      "description": "Read one issue with its description as text.",
+      "effect": "read",
+      "method": "GET",
+      "path": "/rest/api/2/issue/{issue}",
+      "query": {"fields": "fields"},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "issue": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 30,
+            "pattern": "^([A-Z][A-Z0-9_]{1,19}-[0-9]{1,9}|[0-9]{1,12})$"
+          },
+          "fields": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 121,
+            "enum": [
+              "summary,description,status,issuetype,priority,assignee,reporter,labels,parent,subtasks,duedate,created,updated,resolution"
+            ],
+            "default": "summary,description,status,issuetype,priority,assignee,reporter,labels,parent,subtasks,duedate,created,updated,resolution"
+          }
+        },
+        "required": ["issue"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "jira_list_comments",
+      "operation": "list_comments",
+      "description": "Read the comments of an issue as text, newest first.",
+      "effect": "read",
+      "method": "GET",
+      "path": "/rest/api/2/issue/{issue}/comment",
+      "query": {"startAt": "start", "maxResults": "limit", "orderBy": "order"},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "issue": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 30,
+            "pattern": "^([A-Z][A-Z0-9_]{1,19}-[0-9]{1,9}|[0-9]{1,12})$"
+          },
+          "start": {"type": "integer", "minimum": 0, "maximum": 10000, "default": 0},
+          "limit": {"type": "integer", "minimum": 1, "maximum": 50, "default": 20},
+          "order": {"type": "string", "minLength": 1, "maxLength": 8, "enum": ["-created"], "default": "-created"}
+        },
+        "required": ["issue"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "jira_list_transitions",
+      "operation": "list_transitions",
+      "description": "List the status changes possible now, with the IDs transition_issue takes.",
+      "effect": "read",
+      "method": "GET",
+      "path": "/rest/api/3/issue/{issue}/transitions",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "issue": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 30,
+            "pattern": "^([A-Z][A-Z0-9_]{1,19}-[0-9]{1,9}|[0-9]{1,12})$"
+          }
+        },
+        "required": ["issue"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "jira_create_issue",
+      "operation": "create_issue",
+      "description": "Create an issue. Example: project {\"key\":\"ENG\"}, issuetype {\"name\":\"Task\"}.",
+      "effect": "write",
+      "method": "POST",
+      "path": "/rest/api/2/issue",
+      "body_root": "fields",
+      "body": {
+        "project": "project",
+        "issuetype": "issuetype",
+        "summary": "summary",
+        "description": "description",
+        "labels": "labels"
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "object",
+            "properties": {"key": {"type": "string", "minLength": 1, "maxLength": 20, "pattern": "^[A-Z][A-Z0-9_]{1,19}$"}},
+            "required": ["key"],
+            "additionalProperties": false
+          },
+          "issuetype": {
+            "type": "object",
+            "properties": {"name": {"type": "string", "minLength": 1, "maxLength": 100}},
+            "required": ["name"],
+            "additionalProperties": false
+          },
+          "summary": {"type": "string", "minLength": 1, "maxLength": 255},
+          "description": {"type": "string", "minLength": 1, "maxLength": 32000},
+          "labels": {
+            "type": "array",
+            "items": {"type": "string", "minLength": 1, "maxLength": 100, "pattern": "^[^ ]+$"},
+            "maxItems": 20
+          }
+        },
+        "required": ["project", "issuetype", "summary"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "jira_update_issue",
+      "operation": "update_issue",
+      "description": "Change the summary, description, labels or priority of an issue. Each field you pass replaces the old value.",
+      "effect": "write",
+      "method": "PUT",
+      "path": "/rest/api/2/issue/{issue}",
+      "body_root": "fields",
+      "body": {"summary": "summary", "description": "description", "labels": "labels", "priority": "priority"},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "issue": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 30,
+            "pattern": "^([A-Z][A-Z0-9_]{1,19}-[0-9]{1,9}|[0-9]{1,12})$"
+          },
+          "summary": {"type": "string", "minLength": 1, "maxLength": 255},
+          "description": {"type": "string", "minLength": 1, "maxLength": 32000},
+          "labels": {
+            "type": "array",
+            "items": {"type": "string", "minLength": 1, "maxLength": 100, "pattern": "^[^ ]+$"},
+            "maxItems": 20
+          },
+          "priority": {
+            "type": "object",
+            "properties": {"name": {"type": "string", "minLength": 1, "maxLength": 100}},
+            "required": ["name"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["issue"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "jira_assign_issue",
+      "operation": "assign_issue",
+      "description": "Assign an issue to one account.",
+      "effect": "write",
+      "method": "PUT",
+      "path": "/rest/api/3/issue/{issue}/assignee",
+      "body": {"accountId": "account_id"},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "issue": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 30,
+            "pattern": "^([A-Z][A-Z0-9_]{1,19}-[0-9]{1,9}|[0-9]{1,12})$"
+          },
+          "account_id": {"type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[A-Za-z0-9:_-]{1,128}$"}
+        },
+        "required": ["issue", "account_id"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "jira_add_comment",
+      "operation": "add_comment",
+      "description": "Comment on an issue in Jira wiki text.",
+      "effect": "write",
+      "method": "POST",
+      "path": "/rest/api/2/issue/{issue}/comment",
+      "body": {"body": "body"},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "issue": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 30,
+            "pattern": "^([A-Z][A-Z0-9_]{1,19}-[0-9]{1,9}|[0-9]{1,12})$"
+          },
+          "body": {"type": "string", "minLength": 1, "maxLength": 32000}
+        },
+        "required": ["issue", "body"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "jira_transition_issue",
+      "operation": "transition_issue",
+      "description": "Move an issue to another status. Example: transition {\"id\":\"31\"}, from list_transitions.",
+      "effect": "write",
+      "method": "POST",
+      "path": "/rest/api/3/issue/{issue}/transitions",
+      "body": {"transition": "transition"},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "issue": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 30,
+            "pattern": "^([A-Z][A-Z0-9_]{1,19}-[0-9]{1,9}|[0-9]{1,12})$"
+          },
+          "transition": {
+            "type": "object",
+            "properties": {"id": {"type": "string", "minLength": 1, "maxLength": 12, "pattern": "^[0-9]{1,12}$"}},
+            "required": ["id"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["issue", "transition"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "jira_delete_issue",
+      "operation": "delete_issue",
+      "description": "Delete an issue for good. An issue with subtasks is refused unless delete_subtasks is \"true\".",
+      "effect": "destructive",
+      "method": "DELETE",
+      "path": "/rest/api/3/issue/{issue}",
+      "query": {"deleteSubtasks": "delete_subtasks"},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "issue": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 30,
+            "pattern": "^([A-Z][A-Z0-9_]{1,19}-[0-9]{1,9}|[0-9]{1,12})$"
+          },
+          "delete_subtasks": {"type": "string", "minLength": 1, "maxLength": 5, "enum": ["true", "false"], "default": "false"}
+        },
+        "required": ["issue"],
+        "additionalProperties": false
+      }
+    }
+  ]
+}

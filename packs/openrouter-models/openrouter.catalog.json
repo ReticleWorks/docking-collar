@@ -1,0 +1,95 @@
+{
+  "provider": {
+    "id": "openrouter",
+    "origin": "https://openrouter.ai",
+    "public": true,
+    "bounds": {
+      "timeout_ms": 20000,
+      "request_bytes": 16384,
+      "response_bytes": 2097152,
+      "pages": 1,
+      "requests_per_minute": 30
+    }
+  },
+  "routes": [
+    {
+      "name": "openrouter_list_models",
+      "operation": "list_models",
+      "description": "Find AI models by name or capability, with context length and USD price per token.",
+      "effect": "read",
+      "method": "GET",
+      "path": "/api/v1/models",
+      "query": {
+        "q": "query",
+        "supported_parameters": "requires",
+        "input_modalities": "accepts",
+        "output_modalities": "produces",
+        "sort": "sort",
+        "limit": "limit",
+        "offset": "offset"
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "query": {"type": "string", "minLength": 1, "maxLength": 100},
+          "requires": {"type": "string", "minLength": 1, "maxLength": 100, "pattern": "^[a-z_]+(,[a-z_]+)*$"},
+          "accepts": {"type": "string", "minLength": 1, "maxLength": 100, "pattern": "^[a-z_]+(,[a-z_]+)*$"},
+          "produces": {"type": "string", "minLength": 1, "maxLength": 100, "pattern": "^[a-z_]+(,[a-z_]+)*$"},
+          "sort": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 22,
+            "enum": [
+              "newest",
+              "most-popular",
+              "top-weekly",
+              "pricing-low-to-high",
+              "pricing-high-to-low",
+              "context-high-to-low",
+              "throughput-high-to-low",
+              "latency-low-to-high"
+            ],
+            "default": "newest"
+          },
+          "limit": {"type": "integer", "minimum": 1, "maximum": 25, "default": 5},
+          "offset": {"type": "integer", "minimum": 0, "maximum": 1000, "default": 0}
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "openrouter_get_model",
+      "operation": "get_model",
+      "description": "Read one model by the two halves of its ID, such as author openai and slug gpt-4o-mini.",
+      "effect": "read",
+      "method": "GET",
+      "path": "/api/v1/model/{author}/{slug}",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "author": {"type": "string", "minLength": 1, "maxLength": 100, "pattern": "^[A-Za-z0-9_.:~-]+$"},
+          "slug": {"type": "string", "minLength": 1, "maxLength": 100, "pattern": "^[A-Za-z0-9_.:~-]+$"}
+        },
+        "required": ["author", "slug"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "openrouter_list_model_endpoints",
+      "operation": "list_model_endpoints",
+      "description": "Compare the providers that serve one model: price, context length, limits, quantization and uptime.",
+      "effect": "read",
+      "method": "GET",
+      "path": "/api/v1/models/{author}/{slug}/endpoints",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "author": {"type": "string", "minLength": 1, "maxLength": 100, "pattern": "^[A-Za-z0-9_.:~-]+$"},
+          "slug": {"type": "string", "minLength": 1, "maxLength": 100, "pattern": "^[A-Za-z0-9_.:~-]+$"}
+        },
+        "required": ["author", "slug"],
+        "additionalProperties": false
+      }
+    }
+  ]
+}

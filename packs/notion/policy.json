@@ -1,0 +1,3 @@
+{
+  "agents": {"writer": {"services": ["notion"], "service_writes": ["notion/search", "notion/query_data_source"]}}
+}

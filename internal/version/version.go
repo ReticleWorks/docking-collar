@@ -3,5 +3,5 @@ package version
 
 // Version is the release this source builds. A release build can override it:
 //
-//	go build -ldflags "-X github.com/ReticleWorks/docking-collar/internal/version.Version=0.2.0+local" ./cmd/collar
-var Version = "0.2.0"
+//	go build -ldflags "-X github.com/ReticleWorks/docking-collar/internal/version.Version=0.3.0+local" ./cmd/collar
+var Version = "0.3.0"

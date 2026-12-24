@@ -1,0 +1,7 @@
+{
+  "tracks": [
+    {"name": "sources", "root": "sources", "read_only": true},
+    {"name": "notes", "root": "notes", "protected_prefixes": ["archive"]},
+    {"name": "drafts", "root": "drafts"}
+  ]
+}

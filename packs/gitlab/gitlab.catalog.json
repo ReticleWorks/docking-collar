@@ -1,0 +1,500 @@
+{
+  "provider": {
+    "id": "gitlab",
+    "origin": "https://gitlab.com",
+    "credential": {"ref": "env:GITLAB_TOKEN"},
+    "credential_header": "Authorization",
+    "credential_prefix": "Bearer ",
+    "bounds": {
+      "timeout_ms": 20000,
+      "request_bytes": 65536,
+      "response_bytes": 2097152,
+      "pages": 1,
+      "requests_per_minute": 60
+    }
+  },
+  "routes": [
+    {
+      "name": "gitlab_get_me",
+      "operation": "get_me",
+      "description": "Read the account behind the token.",
+      "effect": "read",
+      "method": "GET",
+      "path": "/api/v4/user",
+      "input_schema": {"type": "object", "properties": {}, "additionalProperties": false}
+    },
+    {
+      "name": "gitlab_list_projects",
+      "operation": "list_projects",
+      "description": "List your projects and get their numeric IDs, most recently active first.",
+      "effect": "read",
+      "method": "GET",
+      "path": "/api/v4/projects",
+      "query": {
+        "membership": "membership",
+        "simple": "simple",
+        "search": "search",
+        "order_by": "order_by",
+        "per_page": "limit",
+        "page": "page"
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "membership": {"type": "boolean", "default": true},
+          "simple": {"type": "boolean", "default": true},
+          "search": {"type": "string", "minLength": 1, "maxLength": 100},
+          "order_by": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 16,
+            "enum": ["last_activity_at"],
+            "default": "last_activity_at"
+          },
+          "limit": {"type": "integer", "minimum": 1, "maximum": 50, "default": 20},
+          "page": {"type": "integer", "minimum": 1, "maximum": 100, "default": 1}
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "gitlab_get_project",
+      "operation": "get_project",
+      "description": "Read one project by numeric ID.",
+      "effect": "read",
+      "method": "GET",
+      "path": "/api/v4/projects/{project}",
+      "input_schema": {
+        "type": "object",
+        "properties": {"project": {"type": "string", "minLength": 1, "maxLength": 12, "pattern": "^[0-9]{1,12}$"}},
+        "required": ["project"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "gitlab_list_my_issues",
+      "operation": "list_my_issues",
+      "description": "List issues across projects that are assigned to you or that you created.",
+      "effect": "read",
+      "method": "GET",
+      "path": "/api/v4/issues",
+      "query": {"scope": "scope", "state": "state", "search": "search", "per_page": "limit", "page": "page"},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "scope": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 14,
+            "enum": ["assigned_to_me", "created_by_me", "all"],
+            "default": "assigned_to_me"
+          },
+          "state": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 6,
+            "enum": ["opened", "closed", "all"],
+            "default": "opened"
+          },
+          "search": {"type": "string", "minLength": 1, "maxLength": 200},
+          "limit": {"type": "integer", "minimum": 1, "maximum": 50, "default": 20},
+          "page": {"type": "integer", "minimum": 1, "maximum": 100, "default": 1}
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "gitlab_list_issues",
+      "operation": "list_issues",
+      "description": "List the issues of a project.",
+      "effect": "read",
+      "method": "GET",
+      "path": "/api/v4/projects/{project}/issues",
+      "query": {"state": "state", "labels": "labels", "search": "search", "per_page": "limit", "page": "page"},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "project": {"type": "string", "minLength": 1, "maxLength": 12, "pattern": "^[0-9]{1,12}$"},
+          "state": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 6,
+            "enum": ["opened", "closed", "all"],
+            "default": "opened"
+          },
+          "labels": {"type": "array", "items": {"type": "string", "minLength": 1, "maxLength": 100}, "maxItems": 10},
+          "search": {"type": "string", "minLength": 1, "maxLength": 200},
+          "limit": {"type": "integer", "minimum": 1, "maximum": 50, "default": 20},
+          "page": {"type": "integer", "minimum": 1, "maximum": 100, "default": 1}
+        },
+        "required": ["project"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "gitlab_get_issue",
+      "operation": "get_issue",
+      "description": "Read one issue by its number in the project (iid).",
+      "effect": "read",
+      "method": "GET",
+      "path": "/api/v4/projects/{project}/issues/{number}",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "project": {"type": "string", "minLength": 1, "maxLength": 12, "pattern": "^[0-9]{1,12}$"},
+          "number": {"type": "string", "minLength": 1, "maxLength": 10, "pattern": "^[0-9]{1,10}$"}
+        },
+        "required": ["project", "number"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "gitlab_list_issue_notes",
+      "operation": "list_issue_notes",
+      "description": "Read the comments of an issue, newest first.",
+      "effect": "read",
+      "method": "GET",
+      "path": "/api/v4/projects/{project}/issues/{number}/notes",
+      "query": {"per_page": "limit", "page": "page"},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "project": {"type": "string", "minLength": 1, "maxLength": 12, "pattern": "^[0-9]{1,12}$"},
+          "number": {"type": "string", "minLength": 1, "maxLength": 10, "pattern": "^[0-9]{1,10}$"},
+          "limit": {"type": "integer", "minimum": 1, "maximum": 50, "default": 20},
+          "page": {"type": "integer", "minimum": 1, "maximum": 100, "default": 1}
+        },
+        "required": ["project", "number"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "gitlab_list_my_merge_requests",
+      "operation": "list_my_merge_requests",
+      "description": "List merge requests across projects that are assigned to you or that you created.",
+      "effect": "read",
+      "method": "GET",
+      "path": "/api/v4/merge_requests",
+      "query": {"scope": "scope", "state": "state", "per_page": "limit", "page": "page"},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "scope": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 14,
+            "enum": ["assigned_to_me", "created_by_me", "all"],
+            "default": "assigned_to_me"
+          },
+          "state": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 6,
+            "enum": ["opened", "closed", "merged", "all"],
+            "default": "opened"
+          },
+          "limit": {"type": "integer", "minimum": 1, "maximum": 50, "default": 20},
+          "page": {"type": "integer", "minimum": 1, "maximum": 100, "default": 1}
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "gitlab_list_merge_requests",
+      "operation": "list_merge_requests",
+      "description": "List the merge requests of a project.",
+      "effect": "read",
+      "method": "GET",
+      "path": "/api/v4/projects/{project}/merge_requests",
+      "query": {"state": "state", "search": "search", "per_page": "limit", "page": "page"},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "project": {"type": "string", "minLength": 1, "maxLength": 12, "pattern": "^[0-9]{1,12}$"},
+          "state": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 6,
+            "enum": ["opened", "closed", "merged", "all"],
+            "default": "opened"
+          },
+          "search": {"type": "string", "minLength": 1, "maxLength": 200},
+          "limit": {"type": "integer", "minimum": 1, "maximum": 50, "default": 20},
+          "page": {"type": "integer", "minimum": 1, "maximum": 100, "default": 1}
+        },
+        "required": ["project"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "gitlab_get_merge_request",
+      "operation": "get_merge_request",
+      "description": "Read one merge request, including its head commit and merge status.",
+      "effect": "read",
+      "method": "GET",
+      "path": "/api/v4/projects/{project}/merge_requests/{number}",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "project": {"type": "string", "minLength": 1, "maxLength": 12, "pattern": "^[0-9]{1,12}$"},
+          "number": {"type": "string", "minLength": 1, "maxLength": 10, "pattern": "^[0-9]{1,10}$"}
+        },
+        "required": ["project", "number"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "gitlab_list_merge_request_diffs",
+      "operation": "list_merge_request_diffs",
+      "description": "Read the changed files of a merge request.",
+      "effect": "read",
+      "method": "GET",
+      "path": "/api/v4/projects/{project}/merge_requests/{number}/diffs",
+      "query": {"per_page": "limit", "page": "page"},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "project": {"type": "string", "minLength": 1, "maxLength": 12, "pattern": "^[0-9]{1,12}$"},
+          "number": {"type": "string", "minLength": 1, "maxLength": 10, "pattern": "^[0-9]{1,10}$"},
+          "limit": {"type": "integer", "minimum": 1, "maximum": 50, "default": 20},
+          "page": {"type": "integer", "minimum": 1, "maximum": 100, "default": 1}
+        },
+        "required": ["project", "number"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "gitlab_list_merge_request_notes",
+      "operation": "list_merge_request_notes",
+      "description": "Read the comments of a merge request, newest first.",
+      "effect": "read",
+      "method": "GET",
+      "path": "/api/v4/projects/{project}/merge_requests/{number}/notes",
+      "query": {"per_page": "limit", "page": "page"},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "project": {"type": "string", "minLength": 1, "maxLength": 12, "pattern": "^[0-9]{1,12}$"},
+          "number": {"type": "string", "minLength": 1, "maxLength": 10, "pattern": "^[0-9]{1,10}$"},
+          "limit": {"type": "integer", "minimum": 1, "maximum": 50, "default": 20},
+          "page": {"type": "integer", "minimum": 1, "maximum": 100, "default": 1}
+        },
+        "required": ["project", "number"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "gitlab_list_pipelines",
+      "operation": "list_pipelines",
+      "description": "List pipelines, newest first.",
+      "effect": "read",
+      "method": "GET",
+      "path": "/api/v4/projects/{project}/pipelines",
+      "query": {"ref": "ref", "status": "status", "per_page": "limit", "page": "page"},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "project": {"type": "string", "minLength": 1, "maxLength": 12, "pattern": "^[0-9]{1,12}$"},
+          "ref": {"type": "string", "minLength": 1, "maxLength": 250},
+          "status": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8,
+            "enum": ["running", "pending", "success", "failed", "canceled", "skipped", "manual"]
+          },
+          "limit": {"type": "integer", "minimum": 1, "maximum": 50, "default": 20},
+          "page": {"type": "integer", "minimum": 1, "maximum": 100, "default": 1}
+        },
+        "required": ["project"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "gitlab_list_pipeline_jobs",
+      "operation": "list_pipeline_jobs",
+      "description": "List the jobs of a pipeline with their status.",
+      "effect": "read",
+      "method": "GET",
+      "path": "/api/v4/projects/{project}/pipelines/{pipeline}/jobs",
+      "query": {"per_page": "limit", "page": "page"},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "project": {"type": "string", "minLength": 1, "maxLength": 12, "pattern": "^[0-9]{1,12}$"},
+          "pipeline": {"type": "string", "minLength": 1, "maxLength": 10, "pattern": "^[0-9]{1,10}$"},
+          "limit": {"type": "integer", "minimum": 1, "maximum": 50, "default": 20},
+          "page": {"type": "integer", "minimum": 1, "maximum": 100, "default": 1}
+        },
+        "required": ["project", "pipeline"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "gitlab_create_issue",
+      "operation": "create_issue",
+      "description": "Open an issue. labels is a comma-separated list.",
+      "effect": "write",
+      "method": "POST",
+      "path": "/api/v4/projects/{project}/issues",
+      "body": {"title": "title", "description": "description", "labels": "labels"},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "project": {"type": "string", "minLength": 1, "maxLength": 12, "pattern": "^[0-9]{1,12}$"},
+          "title": {"type": "string", "minLength": 1, "maxLength": 255},
+          "description": {"type": "string", "minLength": 1, "maxLength": 60000},
+          "labels": {"type": "string", "minLength": 1, "maxLength": 1000}
+        },
+        "required": ["project", "title"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "gitlab_update_issue",
+      "operation": "update_issue",
+      "description": "Edit, close or reopen an issue. Label fields are comma-separated lists.",
+      "effect": "write",
+      "method": "PUT",
+      "path": "/api/v4/projects/{project}/issues/{number}",
+      "body": {
+        "title": "title",
+        "description": "description",
+        "add_labels": "add_labels",
+        "remove_labels": "remove_labels",
+        "state_event": "state_event"
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "project": {"type": "string", "minLength": 1, "maxLength": 12, "pattern": "^[0-9]{1,12}$"},
+          "number": {"type": "string", "minLength": 1, "maxLength": 10, "pattern": "^[0-9]{1,10}$"},
+          "title": {"type": "string", "minLength": 1, "maxLength": 255},
+          "description": {"type": "string", "minLength": 1, "maxLength": 60000},
+          "add_labels": {"type": "string", "minLength": 1, "maxLength": 1000},
+          "remove_labels": {"type": "string", "minLength": 1, "maxLength": 1000},
+          "state_event": {"type": "string", "minLength": 1, "maxLength": 6, "enum": ["close", "reopen"]}
+        },
+        "required": ["project", "number"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "gitlab_create_issue_note",
+      "operation": "create_issue_note",
+      "description": "Comment on an issue.",
+      "effect": "write",
+      "method": "POST",
+      "path": "/api/v4/projects/{project}/issues/{number}/notes",
+      "body": {"body": "body"},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "project": {"type": "string", "minLength": 1, "maxLength": 12, "pattern": "^[0-9]{1,12}$"},
+          "number": {"type": "string", "minLength": 1, "maxLength": 10, "pattern": "^[0-9]{1,10}$"},
+          "body": {"type": "string", "minLength": 1, "maxLength": 60000}
+        },
+        "required": ["project", "number", "body"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "gitlab_create_merge_request",
+      "operation": "create_merge_request",
+      "description": "Open a merge request from a branch that is already pushed.",
+      "effect": "write",
+      "method": "POST",
+      "path": "/api/v4/projects/{project}/merge_requests",
+      "body": {
+        "source_branch": "source_branch",
+        "target_branch": "target_branch",
+        "title": "title",
+        "description": "description"
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "project": {"type": "string", "minLength": 1, "maxLength": 12, "pattern": "^[0-9]{1,12}$"},
+          "source_branch": {"type": "string", "minLength": 1, "maxLength": 250},
+          "target_branch": {"type": "string", "minLength": 1, "maxLength": 250},
+          "title": {"type": "string", "minLength": 1, "maxLength": 255},
+          "description": {"type": "string", "minLength": 1, "maxLength": 60000}
+        },
+        "required": ["project", "source_branch", "target_branch", "title"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "gitlab_create_merge_request_note",
+      "operation": "create_merge_request_note",
+      "description": "Comment on a merge request. GitLab runs quick actions in the text, such as /approve.",
+      "effect": "destructive",
+      "method": "POST",
+      "path": "/api/v4/projects/{project}/merge_requests/{number}/notes",
+      "body": {"body": "body"},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "project": {"type": "string", "minLength": 1, "maxLength": 12, "pattern": "^[0-9]{1,12}$"},
+          "number": {"type": "string", "minLength": 1, "maxLength": 10, "pattern": "^[0-9]{1,10}$"},
+          "body": {"type": "string", "minLength": 1, "maxLength": 60000}
+        },
+        "required": ["project", "number", "body"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "gitlab_retry_pipeline",
+      "operation": "retry_pipeline",
+      "description": "Run the failed jobs of a pipeline again.",
+      "effect": "write",
+      "method": "POST",
+      "path": "/api/v4/projects/{project}/pipelines/{pipeline}/retry",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "project": {"type": "string", "minLength": 1, "maxLength": 12, "pattern": "^[0-9]{1,12}$"},
+          "pipeline": {"type": "string", "minLength": 1, "maxLength": 10, "pattern": "^[0-9]{1,10}$"}
+        },
+        "required": ["project", "pipeline"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "gitlab_merge_merge_request",
+      "operation": "merge_merge_request",
+      "description": "Merge a merge request. sha must be the head commit you reviewed.",
+      "effect": "destructive",
+      "method": "PUT",
+      "path": "/api/v4/projects/{project}/merge_requests/{number}/merge",
+      "body": {"sha": "sha", "squash": "squash"},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "project": {"type": "string", "minLength": 1, "maxLength": 12, "pattern": "^[0-9]{1,12}$"},
+          "number": {"type": "string", "minLength": 1, "maxLength": 10, "pattern": "^[0-9]{1,10}$"},
+          "sha": {"type": "string", "minLength": 1, "maxLength": 40, "pattern": "^[0-9a-f]{40}$"},
+          "squash": {"type": "boolean"}
+        },
+        "required": ["project", "number", "sha"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "gitlab_delete_issue",
+      "operation": "delete_issue",
+      "description": "Delete an issue for good. Needs the Owner or Planner role.",
+      "effect": "destructive",
+      "method": "DELETE",
+      "path": "/api/v4/projects/{project}/issues/{number}",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "project": {"type": "string", "minLength": 1, "maxLength": 12, "pattern": "^[0-9]{1,12}$"},
+          "number": {"type": "string", "minLength": 1, "maxLength": 10, "pattern": "^[0-9]{1,10}$"}
+        },
+        "required": ["project", "number"],
+        "additionalProperties": false
+      }
+    }
+  ]
+}

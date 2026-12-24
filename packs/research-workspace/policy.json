@@ -1,0 +1,6 @@
+{
+  "agents": {
+    "writer": {"tracks": ["sources", "notes", "drafts"], "writes": ["notes", "drafts"]},
+    "reader": {"tracks": ["notes", "drafts"]}
+  }
+}

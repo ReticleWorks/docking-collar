@@ -1,0 +1,291 @@
+{
+  "provider": {
+    "id": "grafana",
+    "origin": "https://grafana.example.com",
+    "credential": {"ref": "env:GRAFANA_TOKEN"},
+    "credential_header": "Authorization",
+    "credential_prefix": "Bearer ",
+    "bounds": {
+      "timeout_ms": 30000,
+      "request_bytes": 65536,
+      "response_bytes": 4194304,
+      "pages": 1,
+      "requests_per_minute": 120
+    }
+  },
+  "routes": [
+    {
+      "name": "grafana_search_dashboards",
+      "operation": "search_dashboards",
+      "description": "Find dashboards by title or tag and get their UIDs.",
+      "effect": "read",
+      "method": "GET",
+      "path": "/api/search",
+      "query": {"query": "query", "tag": "tag", "type": "type", "limit": "limit", "page": "page"},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "query": {"type": "string", "minLength": 1, "maxLength": 200},
+          "tag": {"type": "string", "minLength": 1, "maxLength": 100},
+          "type": {"type": "string", "minLength": 1, "maxLength": 7, "enum": ["dash-db"], "default": "dash-db"},
+          "limit": {"type": "integer", "minimum": 1, "maximum": 100, "default": 20},
+          "page": {"type": "integer", "minimum": 1, "maximum": 100, "default": 1}
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "grafana_get_dashboard",
+      "operation": "get_dashboard",
+      "description": "Read a dashboard with its panels and their queries.",
+      "effect": "read",
+      "method": "GET",
+      "path": "/api/dashboards/uid/{dashboard}",
+      "input_schema": {
+        "type": "object",
+        "properties": {"dashboard": {"type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[A-Za-z0-9_-]{1,64}$"}},
+        "required": ["dashboard"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "grafana_list_folders",
+      "operation": "list_folders",
+      "description": "List the folders you can see.",
+      "effect": "read",
+      "method": "GET",
+      "path": "/api/folders",
+      "query": {"limit": "limit", "page": "page"},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "limit": {"type": "integer", "minimum": 1, "maximum": 100, "default": 50},
+          "page": {"type": "integer", "minimum": 1, "maximum": 100, "default": 1}
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "grafana_list_datasources",
+      "operation": "list_datasources",
+      "description": "List data sources with their UIDs and types.",
+      "effect": "read",
+      "method": "GET",
+      "path": "/api/datasources",
+      "input_schema": {"type": "object", "properties": {}, "additionalProperties": false}
+    },
+    {
+      "name": "grafana_list_alerts",
+      "operation": "list_alerts",
+      "description": "List the alerts that fire now.",
+      "effect": "read",
+      "method": "GET",
+      "path": "/api/alertmanager/grafana/api/v2/alerts",
+      "query": {"active": "active", "silenced": "silenced", "inhibited": "inhibited"},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "active": {"type": "boolean", "default": true},
+          "silenced": {"type": "boolean", "default": false},
+          "inhibited": {"type": "boolean", "default": false}
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "grafana_list_alert_rules",
+      "operation": "list_alert_rules",
+      "description": "List the alert rules with their queries and conditions.",
+      "effect": "read",
+      "method": "GET",
+      "path": "/api/v1/provisioning/alert-rules",
+      "input_schema": {"type": "object", "properties": {}, "additionalProperties": false}
+    },
+    {
+      "name": "grafana_list_annotations",
+      "operation": "list_annotations",
+      "description": "List annotations in a time range. from and to are Unix times in milliseconds.",
+      "effect": "read",
+      "method": "GET",
+      "path": "/api/annotations",
+      "query": {"from": "from", "to": "to", "dashboardUID": "dashboard", "tags": "tags", "limit": "limit"},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "from": {"type": "integer", "minimum": 0, "maximum": 9999999999999},
+          "to": {"type": "integer", "minimum": 0, "maximum": 9999999999999},
+          "dashboard": {"type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[A-Za-z0-9_-]{1,64}$"},
+          "tags": {"type": "string", "minLength": 1, "maxLength": 100},
+          "limit": {"type": "integer", "minimum": 1, "maximum": 100, "default": 50}
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "grafana_query_prometheus",
+      "operation": "query_prometheus",
+      "description": "Run a PromQL query at one time. datasource is the UID of a Prometheus source.",
+      "effect": "read",
+      "method": "GET",
+      "path": "/api/datasources/proxy/uid/{datasource}/api/v1/query",
+      "query": {"query": "query", "time": "time"},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "datasource": {"type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[A-Za-z0-9_-]{1,64}$"},
+          "query": {"type": "string", "minLength": 1, "maxLength": 4000},
+          "time": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "pattern": "^([0-9]{1,13}(\\.[0-9]+)?|[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z)$"
+          }
+        },
+        "required": ["datasource", "query"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "grafana_query_prometheus_range",
+      "operation": "query_prometheus_range",
+      "description": "Run a PromQL query over a time range.",
+      "effect": "read",
+      "method": "GET",
+      "path": "/api/datasources/proxy/uid/{datasource}/api/v1/query_range",
+      "query": {"query": "query", "start": "start", "end": "end", "step": "step"},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "datasource": {"type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[A-Za-z0-9_-]{1,64}$"},
+          "query": {"type": "string", "minLength": 1, "maxLength": 4000},
+          "start": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "pattern": "^([0-9]{1,13}(\\.[0-9]+)?|[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z)$"
+          },
+          "end": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "pattern": "^([0-9]{1,13}(\\.[0-9]+)?|[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z)$"
+          },
+          "step": {"type": "string", "minLength": 1, "maxLength": 12, "pattern": "^[0-9]+(\\.[0-9]+)?(ms|s|m|h|d)?$"}
+        },
+        "required": ["datasource", "query", "start", "end", "step"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "grafana_query_loki_range",
+      "operation": "query_loki_range",
+      "description": "Read log lines with LogQL, newest first. datasource is the UID of a Loki source.",
+      "effect": "read",
+      "method": "GET",
+      "path": "/api/datasources/proxy/uid/{datasource}/loki/api/v1/query_range",
+      "query": {"query": "query", "start": "start", "end": "end", "limit": "limit"},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "datasource": {"type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[A-Za-z0-9_-]{1,64}$"},
+          "query": {"type": "string", "minLength": 1, "maxLength": 4000},
+          "start": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "pattern": "^([0-9]{1,13}(\\.[0-9]+)?|[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z)$"
+          },
+          "end": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "pattern": "^([0-9]{1,13}(\\.[0-9]+)?|[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z)$"
+          },
+          "limit": {"type": "integer", "minimum": 1, "maximum": 500, "default": 100}
+        },
+        "required": ["datasource", "query"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "grafana_create_annotation",
+      "operation": "create_annotation",
+      "description": "Mark an event, such as a deploy, on one dashboard or, without dashboard, for the whole organization. Times are in milliseconds.",
+      "effect": "write",
+      "method": "POST",
+      "path": "/api/annotations",
+      "body": {
+        "dashboardUID": "dashboard",
+        "panelId": "panel_id",
+        "time": "time",
+        "timeEnd": "time_end",
+        "tags": "tags",
+        "text": "text"
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "dashboard": {"type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[A-Za-z0-9_-]{1,64}$"},
+          "panel_id": {"type": "integer", "minimum": 1, "maximum": 1000000},
+          "time": {"type": "integer", "minimum": 0, "maximum": 9999999999999},
+          "time_end": {"type": "integer", "minimum": 0, "maximum": 9999999999999},
+          "tags": {"type": "array", "items": {"type": "string", "minLength": 1, "maxLength": 100}, "maxItems": 20},
+          "text": {"type": "string", "minLength": 1, "maxLength": 5000}
+        },
+        "required": ["text"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "grafana_update_annotation",
+      "operation": "update_annotation",
+      "description": "Change the text or tags of an annotation.",
+      "effect": "write",
+      "method": "PATCH",
+      "path": "/api/annotations/{annotation}",
+      "body": {"text": "text", "tags": "tags"},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "annotation": {"type": "string", "minLength": 1, "maxLength": 18, "pattern": "^[0-9]{1,18}$"},
+          "text": {"type": "string", "minLength": 1, "maxLength": 5000},
+          "tags": {"type": "array", "items": {"type": "string", "minLength": 1, "maxLength": 100}, "maxItems": 20}
+        },
+        "required": ["annotation"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "grafana_create_folder",
+      "operation": "create_folder",
+      "description": "Create a dashboard folder.",
+      "effect": "write",
+      "method": "POST",
+      "path": "/api/folders",
+      "body": {"title": "title", "uid": "uid"},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "title": {"type": "string", "minLength": 1, "maxLength": 189},
+          "uid": {"type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[A-Za-z0-9_-]{1,64}$"}
+        },
+        "required": ["title"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "grafana_delete_annotation",
+      "operation": "delete_annotation",
+      "description": "Delete an annotation for good.",
+      "effect": "destructive",
+      "method": "DELETE",
+      "path": "/api/annotations/{annotation}",
+      "input_schema": {
+        "type": "object",
+        "properties": {"annotation": {"type": "string", "minLength": 1, "maxLength": 18, "pattern": "^[0-9]{1,18}$"}},
+        "required": ["annotation"],
+        "additionalProperties": false
+      }
+    }
+  ]
+}

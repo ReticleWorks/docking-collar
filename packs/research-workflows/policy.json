@@ -1,0 +1,7 @@
+{
+  "agents": {
+    "coordinator": {"tracks": ["sources", "runs", "findings", "reviews"], "writes": ["runs"], "messages": true},
+    "researcher": {"tracks": ["sources", "runs", "findings", "reviews"], "writes": ["findings"], "messages": true},
+    "reviewer": {"tracks": ["sources", "runs", "findings", "reviews"], "writes": ["reviews"], "messages": true}
+  }
+}

@@ -1,0 +1,153 @@
+{
+  "provider": {
+    "id": "openalex",
+    "origin": "https://api.openalex.org",
+    "public": true,
+    "bounds": {
+      "timeout_ms": 20000,
+      "request_bytes": 16384,
+      "response_bytes": 2097152,
+      "pages": 1,
+      "requests_per_minute": 30
+    }
+  },
+  "routes": [
+    {
+      "name": "openalex_search",
+      "operation": "search",
+      "description": "Search scholarly works by topic, title or abstract. Narrow with a filter such as from_publication_date:2024-01-01,is_oa:true.",
+      "effect": "read",
+      "method": "GET",
+      "path": "/works",
+      "query": {
+        "search": "query",
+        "filter": "filter",
+        "sort": "sort",
+        "per_page": "limit",
+        "page": "page",
+        "select": "fields"
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "query": {"type": "string", "minLength": 1, "maxLength": 300},
+          "filter": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300,
+            "pattern": "^[a-z_.]+:[^,]+(,[a-z_.]+:[^,]+)*$"
+          },
+          "sort": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 21,
+            "enum": ["relevance_score:desc", "cited_by_count:desc", "publication_date:desc"],
+            "default": "relevance_score:desc"
+          },
+          "limit": {"type": "integer", "minimum": 1, "maximum": 20, "default": 5},
+          "page": {"type": "integer", "minimum": 1, "maximum": 100, "default": 1},
+          "fields": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 85,
+            "enum": ["id,doi,display_name,publication_year,type,cited_by_count,open_access,primary_location"],
+            "default": "id,doi,display_name,publication_year,type,cited_by_count,open_access,primary_location"
+          }
+        },
+        "required": ["query"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "openalex_get_doi",
+      "operation": "get_doi",
+      "description": "Read one work by DOI, with authors, institutions, topic and retraction status. Write it as doi:10.7717/peerj.4375.",
+      "effect": "read",
+      "method": "GET",
+      "path": "/works",
+      "query": {"filter": "doi", "select": "fields"},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "doi": {"type": "string", "minLength": 1, "maxLength": 200, "pattern": "^doi:10\\.[0-9]{4,9}/[^,|\\s]+$"},
+          "fields": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 178,
+            "enum": [
+              "id,doi,display_name,publication_year,type,cited_by_count,open_access,primary_location,authorships,biblio,is_retracted,primary_topic,referenced_works_count,abstract_inverted_index"
+            ],
+            "default": "id,doi,display_name,publication_year,type,cited_by_count,open_access,primary_location,authorships,biblio,is_retracted,primary_topic,referenced_works_count,abstract_inverted_index"
+          }
+        },
+        "required": ["doi"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "openalex_get_work",
+      "operation": "get_work",
+      "description": "Read one work by OpenAlex ID, such as W2741809807.",
+      "effect": "read",
+      "method": "GET",
+      "path": "/works/{work}",
+      "query": {"select": "fields"},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "work": {"type": "string", "minLength": 1, "maxLength": 20, "pattern": "^W[0-9]+$"},
+          "fields": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 178,
+            "enum": [
+              "id,doi,display_name,publication_year,type,cited_by_count,open_access,primary_location,authorships,biblio,is_retracted,primary_topic,referenced_works_count,abstract_inverted_index"
+            ],
+            "default": "id,doi,display_name,publication_year,type,cited_by_count,open_access,primary_location,authorships,biblio,is_retracted,primary_topic,referenced_works_count,abstract_inverted_index"
+          }
+        },
+        "required": ["work"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "openalex_count_works",
+      "operation": "count_works",
+      "description": "Count matching works by year, type, open access status, institution, country, topic or source.",
+      "effect": "read",
+      "method": "GET",
+      "path": "/works",
+      "query": {"search": "query", "filter": "filter", "group_by": "group_by", "per_page": "limit"},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "query": {"type": "string", "minLength": 1, "maxLength": 300},
+          "filter": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300,
+            "pattern": "^[a-z_.]+:[^,]+(,[a-z_.]+:[^,]+)*$"
+          },
+          "group_by": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 27,
+            "enum": [
+              "publication_year",
+              "type",
+              "open_access.oa_status",
+              "authorships.institutions.id",
+              "authorships.countries",
+              "primary_topic.id",
+              "primary_location.source.id"
+            ],
+            "default": "publication_year"
+          },
+          "limit": {"type": "integer", "minimum": 1, "maximum": 50, "default": 10}
+        },
+        "required": ["query"],
+        "additionalProperties": false
+      }
+    }
+  ]
+}

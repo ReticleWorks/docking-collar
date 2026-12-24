@@ -1,0 +1,162 @@
+{
+  "provider": {
+    "id": "semanticscholar",
+    "origin": "https://api.semanticscholar.org",
+    "credential": {"ref": "env:SEMANTIC_SCHOLAR_API_KEY"},
+    "credential_header": "X-Api-Key",
+    "credential_prefix": "",
+    "bounds": {
+      "timeout_ms": 20000,
+      "request_bytes": 16384,
+      "response_bytes": 2097152,
+      "pages": 1,
+      "requests_per_minute": 30
+    }
+  },
+  "routes": [
+    {
+      "name": "semanticscholar_search",
+      "operation": "search",
+      "description": "Search papers by topic or title, most relevant first.",
+      "effect": "read",
+      "method": "GET",
+      "path": "/graph/v1/paper/search",
+      "query": {"query": "query", "year": "year", "limit": "limit", "offset": "offset", "fields": "fields"},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "query": {"type": "string", "minLength": 1, "maxLength": 300},
+          "year": {"type": "string", "minLength": 1, "maxLength": 9, "pattern": "^[0-9]{4}(-([0-9]{4})?)?$"},
+          "limit": {"type": "integer", "minimum": 1, "maximum": 20, "default": 5},
+          "offset": {"type": "integer", "minimum": 0, "maximum": 900, "default": 0},
+          "fields": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 63,
+            "enum": ["title,year,venue,authors,citationCount,externalIds,isOpenAccess"],
+            "default": "title,year,venue,authors,citationCount,externalIds,isOpenAccess"
+          }
+        },
+        "required": ["query"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "semanticscholar_match_title",
+      "operation": "match_title",
+      "description": "Find the one paper whose title matches best.",
+      "effect": "read",
+      "method": "GET",
+      "path": "/graph/v1/paper/search/match",
+      "query": {"query": "title", "fields": "fields"},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "title": {"type": "string", "minLength": 1, "maxLength": 300},
+          "fields": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 63,
+            "enum": ["title,year,venue,authors,citationCount,externalIds,isOpenAccess"],
+            "default": "title,year,venue,authors,citationCount,externalIds,isOpenAccess"
+          }
+        },
+        "required": ["title"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "semanticscholar_get_paper",
+      "operation": "get_paper",
+      "description": "Read one paper with its abstract and short summary. Use a paperId from a search, or CorpusId:, ARXIV:, PMID:, PMCID:, ACL: or MAG: with a value.",
+      "effect": "read",
+      "method": "GET",
+      "path": "/graph/v1/paper/{paper}",
+      "query": {"fields": "fields"},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "paper": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "pattern": "^([0-9a-f]{40}|(CorpusId|MAG|PMID|PMCID):[0-9]+|ARXIV:[A-Za-z0-9.-]+|ACL:[A-Za-z0-9.-]+)$"
+          },
+          "fields": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 147,
+            "enum": [
+              "title,year,venue,authors,citationCount,externalIds,isOpenAccess,abstract,tldr,influentialCitationCount,referenceCount,publicationDate,fieldsOfStudy"
+            ],
+            "default": "title,year,venue,authors,citationCount,externalIds,isOpenAccess,abstract,tldr,influentialCitationCount,referenceCount,publicationDate,fieldsOfStudy"
+          }
+        },
+        "required": ["paper"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "semanticscholar_list_citations",
+      "operation": "list_citations",
+      "description": "List papers that cite one paper, with the citing sentences.",
+      "effect": "read",
+      "method": "GET",
+      "path": "/graph/v1/paper/{paper}/citations",
+      "query": {"limit": "limit", "offset": "offset", "fields": "fields"},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "paper": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "pattern": "^([0-9a-f]{40}|(CorpusId|MAG|PMID|PMCID):[0-9]+|ARXIV:[A-Za-z0-9.-]+|ACL:[A-Za-z0-9.-]+)$"
+          },
+          "limit": {"type": "integer", "minimum": 1, "maximum": 50, "default": 10},
+          "offset": {"type": "integer", "minimum": 0, "maximum": 9000, "default": 0},
+          "fields": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 53,
+            "enum": ["title,year,authors,externalIds,isInfluential,contexts"],
+            "default": "title,year,authors,externalIds,isInfluential,contexts"
+          }
+        },
+        "required": ["paper"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "semanticscholar_list_references",
+      "operation": "list_references",
+      "description": "List the papers one paper cites.",
+      "effect": "read",
+      "method": "GET",
+      "path": "/graph/v1/paper/{paper}/references",
+      "query": {"limit": "limit", "offset": "offset", "fields": "fields"},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "paper": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "pattern": "^([0-9a-f]{40}|(CorpusId|MAG|PMID|PMCID):[0-9]+|ARXIV:[A-Za-z0-9.-]+|ACL:[A-Za-z0-9.-]+)$"
+          },
+          "limit": {"type": "integer", "minimum": 1, "maximum": 50, "default": 10},
+          "offset": {"type": "integer", "minimum": 0, "maximum": 9000, "default": 0},
+          "fields": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 44,
+            "enum": ["title,year,authors,externalIds,isInfluential"],
+            "default": "title,year,authors,externalIds,isInfluential"
+          }
+        },
+        "required": ["paper"],
+        "additionalProperties": false
+      }
+    }
+  ]
+}

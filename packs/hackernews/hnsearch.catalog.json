@@ -1,0 +1,113 @@
+{
+  "provider": {
+    "id": "hnsearch",
+    "origin": "https://hn.algolia.com",
+    "public": true,
+    "bounds": {
+      "timeout_ms": 20000,
+      "request_bytes": 16384,
+      "response_bytes": 1048576,
+      "pages": 1,
+      "requests_per_minute": 30
+    }
+  },
+  "routes": [
+    {
+      "name": "hnsearch_search_stories",
+      "operation": "search_stories",
+      "description": "Search Hacker News stories by relevance. objectID is the ID for hackernews_get_items.",
+      "effect": "read",
+      "method": "GET",
+      "path": "/api/v1/search",
+      "query": {
+        "query": "query",
+        "tags": "kind",
+        "numericFilters": "filter",
+        "hitsPerPage": "limit",
+        "page": "page",
+        "attributesToRetrieve": "fields",
+        "attributesToHighlight": "highlight"
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "query": {"type": "string", "minLength": 1, "maxLength": 200},
+          "kind": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 7,
+            "enum": ["story", "ask_hn", "show_hn"],
+            "default": "story"
+          },
+          "filter": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "pattern": "^(points|num_comments|created_at_i)(>|>=|<|<=|=)[0-9]+(,(points|num_comments|created_at_i)(>|>=|<|<=|=)[0-9]+)*$"
+          },
+          "limit": {"type": "integer", "minimum": 1, "maximum": 30, "default": 10},
+          "page": {"type": "integer", "minimum": 0, "maximum": 30, "default": 0},
+          "fields": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 47,
+            "enum": ["title,url,author,points,num_comments,created_at"],
+            "default": "title,url,author,points,num_comments,created_at"
+          },
+          "highlight": {"type": "string", "minLength": 1, "maxLength": 4, "enum": ["none"], "default": "none"}
+        },
+        "required": ["query"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "hnsearch_search_comments",
+      "operation": "search_comments",
+      "description": "Search Hacker News comments, newest first.",
+      "effect": "read",
+      "method": "GET",
+      "path": "/api/v1/search_by_date",
+      "query": {
+        "query": "query",
+        "tags": "kind",
+        "hitsPerPage": "limit",
+        "page": "page",
+        "attributesToRetrieve": "fields",
+        "attributesToHighlight": "highlight"
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "query": {"type": "string", "minLength": 1, "maxLength": 200},
+          "kind": {"type": "string", "minLength": 1, "maxLength": 7, "enum": ["comment"], "default": "comment"},
+          "limit": {"type": "integer", "minimum": 1, "maximum": 30, "default": 10},
+          "page": {"type": "integer", "minimum": 0, "maximum": 30, "default": 0},
+          "fields": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 51,
+            "enum": ["author,comment_text,story_title,story_id,created_at"],
+            "default": "author,comment_text,story_title,story_id,created_at"
+          },
+          "highlight": {"type": "string", "minLength": 1, "maxLength": 4, "enum": ["none"], "default": "none"}
+        },
+        "required": ["query"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "hnsearch_get_user",
+      "operation": "get_user",
+      "description": "Read the profile text and karma of one user.",
+      "effect": "read",
+      "method": "GET",
+      "path": "/api/v1/users/{username}",
+      "input_schema": {
+        "type": "object",
+        "properties": {"username": {"type": "string", "minLength": 1, "maxLength": 40, "pattern": "^[A-Za-z0-9_-]+$"}},
+        "required": ["username"],
+        "additionalProperties": false
+      }
+    }
+  ]
+}
