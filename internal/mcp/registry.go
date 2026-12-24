@@ -266,7 +266,7 @@ func routers(tools []tool) []tool {
 			},
 			"required": []string{"name", "arguments"}, "additionalProperties": false,
 		})
-		out = append(out, tool{Name: routerNames[family], InputSchema: schema, family: family,
+		out = append(out, tool{Name: routerNames[family], InputSchema: json.RawMessage(schema), family: family,
 			Description: fmt.Sprintf("Call one of the %s tools by name. For its arguments, call core_call with name describe_tool first.", family)})
 	}
 	return out
