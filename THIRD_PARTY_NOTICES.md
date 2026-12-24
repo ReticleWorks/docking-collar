@@ -1,7 +1,7 @@
 # Third-party notices
 
 The normalization and case-folding tables in
-[the NFC package](go-connector/internal/httpcontrol/transfers/nfc/tables.go)
+[the NFC package](internal/nfc/tables.go)
 were generated from CPython's Unicode data. The following notice is from
 [Unicode, Inc.](https://www.unicode.org/license.txt).
 

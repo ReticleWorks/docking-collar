@@ -1,11 +1,20 @@
 {
   "policy": "policy.json",
-  "bearer_file": "keys/reader.token",
+  "bearer_file": "keys/writer.token",
   "audit_dir": "state",
   "tracks": [
-    {"name": "documents", "root": "documents", "read_only": true}
+    {
+      "name": "workspace",
+      "root": "workspace"
+    },
+    {
+      "name": "documents",
+      "root": "documents",
+      "read_only": true
+    }
   ],
-  "http_services": [],
-  "mcp_services": [],
-  "messaging": {}
+  "http_services": [
+    "github.json"
+  ],
+  "mcp_services": []
 }

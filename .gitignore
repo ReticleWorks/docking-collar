@@ -1,5 +1,5 @@
-/go-connector/collar
-/go-connector/local-collar/
+/collar
+/dist/
 *.test
 *.out
 .env
@@ -7,8 +7,8 @@
 *.token
 *.key
 *.pem
-keys/
-state/
-collar.json
-policy.json
+/keys/
+/state/
+/collar.json
+/policy.json
 .DS_Store

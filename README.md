@@ -8,83 +8,170 @@ under a local policy that controls exactly what it can read, write, or call. You
 can connect local folders, HTTP services, remote MCP tools, and a message
 store—and the local quick start needs no accounts or hosted services.
 
-## Try it on Linux
-
-Use Go 1.26 or newer and a non-root account. The initial build downloads
-public Go modules. Run these commands from the repository root.
-
-```sh
-cd go-connector
-CGO_ENABLED=0 go build -o collar ./cmd/collar
-demo=$(mktemp -d)
-./collar init "$demo/local"
-cfg="$demo/local/collar.json"
-./collar doctor --config "$cfg"
-./collar call --config "$cfg" documents_read '{"path":"welcome.txt"}'
+```text
+ Claude Code ─┐                      ┌─ folders on this computer
+ Codex ───────┤   MCP over stdio     ├─ HTTP services, from a JSON catalog
+ VS Code ─────┼──── or HTTP ─ collar ┼─ tools of other MCP servers
+ Claude.ai ───┤                      └─ messages between your agents
+ any client ──┘
 ```
 
-Doctor should print
-`{"authorized_read":true,"read_recovered":true,"scope_refused":true}`.
-It reads a welcome file, tries an unconfigured folder, then repeats the
-first read. Look for “Docking Collar is serving this local document.” in
-the last command’s output. Keep the untrusted content markers when passing
-results to a model.
+You set up each service once, and every agent you admit can use it. Moving to
+another agent, or adding a second one, needs no new connection to your files or
+services. One policy file decides what each agent gets.
 
-## Connect a client
+## Install
 
-Keep the same shell open. Preview the entry for your client and review the
-absolute paths before adding it to your settings.
+You need [Go](https://go.dev/dl/) 1.26 or newer, on Linux or macOS.
 
 ```sh
-./collar configure --client vscode --config "$cfg" --preview
-./collar configure --client claude --config "$cfg" --preview
-./collar configure --client codex --config "$cfg" --preview
+go install github.com/ReticleWorks/docking-collar/cmd/collar@latest
+collar version
 ```
 
-Each client starts `collar serve --stdio --config PATH`. Ask it to read
-`welcome.txt` in `documents`. These previews leave your settings unchanged.
-The demo directory is temporary. For a lasting setup, initialize a new,
-private directory outside your checkout and regenerate the preview.
+If the shell cannot find `collar`, add `$(go env GOPATH)/bin` to your `PATH`.
+From a checkout, run `go build ./cmd/collar` instead.
 
-Only one writer process can hold the receipt store at a time. Choose one
-stdio client, or share one HTTP listener across multiple clients. Stop the
-stdio client before using a local writer command or starting the listener.
-While the listener runs, use the HTTP option below for writer commands.
+Windows is not supported. The file tools rely on Unix file locks and on an
+atomic rename that only the Linux and macOS versions have. Docking Collar should
+run under WSL 2, which is Linux, but nobody tests that.
 
-The generated configuration selects the writer. It can modify `workspace`
-and read `documents`. To try the reader, copy
-[config.example.json](config.example.json) alongside the generated policy.
+## Quick start
+
+Create a working folder. It gets a configuration, a policy, two agents named
+`writer` and `reader`, and two folders to share.
+
+<!-- quick-start -->
+```sh
+collar init my-collar
+cd my-collar
+collar doctor
+```
+
+`doctor` makes real calls. It should report `"authorized_read":true`,
+`"scope_refused":true` and `"read_recovered":true`. The commands below act as
+`writer` unless you pass another key.
+
+**Use your files.** Read a document, then write one:
 
 ```sh
-cp ../config.example.json "$demo/local/reader.json"
-./collar doctor --config "$demo/local/reader.json"
-./collar list --config "$demo/local/reader.json"
+collar call documents_read '{"path":"welcome.txt"}'
+collar call workspace_write_file '{"path":"notes/today.md","content":"First note\n"}' | tee written.json
 ```
 
-The example selects the reader’s key and exposes only the read-only documents
-folder. Keep keys, receipts and policy outside all shared folders. Anyone who
-can run the client with access to a key can use that key's grants.
-
-## Explore the interface
+**See the policy work.** `reader` has no write grant, so the next call fails. The
+refusal names the grant that is missing:
 
 ```sh
-./collar describe --config "$cfg" documents_read
-./collar functions --config "$cfg"
-./collar invoke --config "$cfg" fs_read '{"track":"documents","path":"welcome.txt"}'
-./collar list --compact --config "$cfg"
+collar call --token-file keys/reader.token workspace_write_file '{"path":"notes/today.md","content":"Changed\n"}'
 ```
 
-For a loopback HTTP client, start the following listener in the current shell.
-In a second terminal, set `cfg` to the full path printed by `init` and change
-to the same `go-connector` directory. Stop it with Ctrl-C.
+**Look up what happened.** Every write and every refused write has a receipt:
 
 ```sh
-./collar serve --http 127.0.0.1:8787 --config "$cfg"
+id=$(sed -n 's/.*"action_id":"\([^"]*\)".*/\1/p' written.json)
+collar call connector_action_receipts "{\"action_id\":\"$id\"}"
+```
+<!-- /quick-start -->
+
+**Bring in a service.** A catalog is a JSON file that turns an HTTP API into
+tools. [catalog.example.json](catalog.example.json) covers two public GitHub
+endpoints and needs no account. Save it as `my-collar/github.json`. Then name it
+in `collar.json`:
+
+```json
+"http_services": ["github.json"]
 ```
 
-Add `--http http://127.0.0.1:8787/connector/mcp` to the doctor command
-to check the listener. Keep it on loopback. See [architecture](ARCHITECTURE.md)
-for the trust boundaries and [contributing](CONTRIBUTING.md) for tests.
+and give it to an agent in `policy.json`:
+
+```json
+"writer": {
+  "tracks": ["workspace", "documents"],
+  "writes": ["workspace"],
+  "services": ["github"]
+}
+```
+
+```sh
+collar call github_get_repository '{"owner":"golang","repo":"go"}'
+```
+
+The agent can now read about a repository and save notes on it, through one
+connection. [Catalogs](docs/catalogs.md) explains credentials and writes.
+
+## Connect an agent
+
+`collar configure` prints the entry for a client. With `--apply` it adds the entry
+to the client's own configuration file, keeps everything else in that file, and
+saves a backup.
+
+```sh
+collar configure --client claude --preview
+collar configure --client claude --file /path/to/project/.mcp.json --apply
+```
+
+| Client | `--client` | `--file` |
+| --- | --- | --- |
+| Claude Code | `claude` | `.mcp.json` in a project, or `~/.claude.json` for all projects |
+| Codex | `codex` | `~/.codex/config.toml` |
+| VS Code (Copilot) | `vscode` | `.mcp.json` in a workspace, or `~/.copilot/mcp-config.json` |
+
+Restart the client. Claude Code asks you to approve a new project server. Then try:
+
+> Read welcome.txt in documents, and save a one-line summary to
+> notes/summary.md in workspace.
+
+Any other client that runs a local MCP server works too. Its command is
+`collar serve --stdio --config /path/to/my-collar/collar.json`.
+
+**Several agents at once.** A stdio client owns the receipt store while it runs.
+To share one server, start it over HTTP and connect each client with its own key
+in `COLLAR_BEARER`:
+
+```sh
+collar serve --http 127.0.0.1:8787
+collar configure --client claude --http http://127.0.0.1:8787 --file /path/to/project/.mcp.json --apply
+```
+
+**Agents on the web.** Claude.ai, cloud agents and clients on other computers can
+connect through an HTTPS proxy or a tunnel. See
+[remote clients](docs/remote-clients.md).
+
+## What an agent gets
+
+| Tools | From | Examples |
+| --- | --- | --- |
+| Files | each folder in `tracks` | `documents_read`, `workspace_search`, `workspace_edit_file` |
+| HTTP services | each catalog in `http_services` | `github_get_repository` |
+| MCP services | each server in `mcp_services` | `svc_NAME_TOOL` |
+| Messages | `messaging` | `agent_message_send`, `agent_message_wait` |
+| Session | always | `connector_capabilities`, `describe_tool`, `connector_action_receipts` |
+
+The policy governs all of them. An agent sees only the tools it has a grant for.
+A write, to a folder or to a service, is refused unless the policy grants it, and
+destructive service operations must be granted by name. The policy is read again
+for every call, so a change needs no restart. Known credentials are removed from
+what services return.
+
+## Words used here
+
+- **Agent**: a named row in the policy. A client acts as the agent whose key it holds.
+- **Key**: a random bearer. The policy holds only its SHA-256.
+- **Folder** or **track**: a directory you share under a name.
+- **Catalog**: a JSON file that describes the operations of one HTTP service.
+- **Receipt**: the stored outcome of one write or refused write.
+
+## Documentation
+
+- [Configuration](docs/configuration.md): every field of `collar.json`
+- [Policy](docs/policy.md): agents, keys and grants
+- [Catalogs](docs/catalogs.md): HTTP and MCP services, credentials and writes
+- [Remote clients](docs/remote-clients.md): web and cloud agents over HTTPS
+- [Messaging](docs/messaging.md): requests and notices between agents
+- [Command line](docs/cli.md): every command and option
+- [Architecture](ARCHITECTURE.md): how a call is checked, and what is trusted
+- [Contributing](CONTRIBUTING.md), [security](SECURITY.md) and the [changelog](CHANGELOG.md)
 
 ## Acknowledgments
 

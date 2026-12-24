@@ -1,66 +1,76 @@
-# How a call reaches a file
+# Architecture
 
-Docking Collar’s only executable is [cmd/collar](go-connector/cmd/collar). Its
-[application](go-connector/internal/collar/server.go) loads one configuration
-and registers tools for the selected folders and services.
+Docking Collar is one process, [cmd/collar](cmd/collar). It loads one
+configuration, registers a tool for everything that configuration offers, and
+serves those tools over MCP. It has no database and no hosted part.
 
-1. **Transport.** An MCP client launches the process over stdio or connects
-   to its loopback HTTP endpoint. Stdio uses the configured local key.
-   HTTP callers supply their own bearer. Configuration paths resolve relative
-   to the configuration file.
-2. **Identity.** The authority package matches a key digest to an active
-   policy row. A row lists readable tracks and write grants. Replace the
-   policy file atomically when changing access. Restart after editing the
-   server configuration.
-3. **Dispatch.** The MCP layer resolves compact calls to their underlying
-   tool names. The registered handler checks the current grant. A call to
-   `documents_read` resolves the path inside the configured documents root.
-   A read-only track blocks changes even if a row allows writes elsewhere.
-4. **Result.** The server checks access again and labels external content.
-   A changed grant can withhold a response after an operation has started.
-   For writes, keep the same operation ID and inspect
-   `connector_action_receipts` before retrying. Receipts belong to the
-   writer. Each local audit directory holds up to 10,000 actions. A full
-   directory prevents new writes.
+## How a call is handled
 
-## Optional services
+Take an agent that calls `workspace_write_file`.
 
-- `http_services` accepts **read-only** JSON catalogs. The server rejects
-  write catalogs at startup. Treat catalogs as trusted configuration.
-  Review each endpoint and use read-only credentials. Setting a row's
-  `tools` replaces its full tool allowlist, including file tools. Omit it
-  to use the row's normal grants. Unknown policy fields prevent startup.
-- `mcp_services` lists remote servers and explicitly declared read tools.
-  Use HTTPS, closed input schemas and a separate service identity with
-  minimal grants. Keep secret values out of JSON. Use a reference such as
-  `env:EXAMPLE_SERVICE_BEARER`. Only point the server at services you trust.
-- `messaging.nats_url` selects a JetStream server. For a dedicated local
-  instance, set `messaging.provision` to true to create streams. Grant
-  `messages` only to participating rows. A stable request key identifies a
-  retried send. Address recipients by mailbox name or publish to a topic.
-  Read topic notices with `agent_message_inbox` or `agent_message_wait`.
-  Send the returned `ack_id` values as the `notice_ack` array on the next
-  read from the same mailbox. Unconfirmed notices can appear again.
-  Session routing, external issue tracking and approval services are unavailable.
+1. **Transport** ([internal/mcp](internal/mcp)). A stdio client starts the process
+   and speaks over its standard input and output. An HTTP client sends a POST to
+   `/connector/mcp`. The HTTP listener first checks the `Host` and `Origin`
+   headers, so a web page in your browser cannot reach it.
+2. **Identity** ([internal/authority](internal/authority)). The bearer's SHA-256
+   must match an active key, which names an agent. Over stdio the bearer comes from
+   the local configuration.
+3. **Grants.** The policy file is checked on every call. A tool without a grant is
+   not listed and cannot be called.
+4. **Handler.** For a file ([internal/tracks](internal/tracks)), the path is opened
+   one component at a time, and a symbolic link in it is refused. For a service
+   ([internal/adapters](internal/adapters)), the catalog fixes the server, method
+   and path, and the arguments must match the schema.
+5. **Receipt** ([internal/audit](internal/audit)). A write reserves its receipt
+   before it starts. If the receipt cannot be saved, the write does not start.
+6. **Result.** The grant is checked once more. Known credentials are removed from
+   service results ([internal/redact](internal/redact)). Text from outside is
+   wrapped in markers that say it is data, not instructions.
 
-A file read returns the marked text as `structuredContent.result`. For custom
-tracks, a policy row can exclude a file or subtree with `"exclude_paths": ["notes/private"]`.
-A local refusal reports `CALL_REFUSED`. A failed service read can return
-`UPSTREAM_READ_FAILED` with unknown dispatch status. Check the service and
-the caller's grants before making a new request.
+[internal/mailbox](internal/mailbox) holds the message tools, and
+[internal/collar](internal/collar) connects all of it to the command line.
 
-## Try a local HTTP catalog
+## Receipts
 
-[The example catalog](catalog.example.json) describes a GET request to
-`http://127.0.0.1:9090/record`. Run a local JSON service there or change
-the origin to your own test port. Copy the catalog beside `collar.json`.
-Set `"http_services": ["catalog.example.json"]` in that configuration and
-add `"services": ["fixturehttp"]` to the writer row under `agents` in
-`policy.json`. Keep the other generated fields. Restart the server and run
-`./collar call --config "$cfg" fixture_http_read '{}'` with the applicable
-transport. The server expects a JSON object such as `{"title":"Local record"}`.
-For string arguments set a positive `maxLength` in each property schema.
+Each write returns an `action_id`. `connector_action_receipts` returns the
+receipt for it, only to the agent that made the call:
 
-The [integration examples](go-connector/internal/collar/integration_test.go)
-show temporary catalogs, policy edits, refusal and recovery, and a message
-surviving a restart. The local file demo works without these services.
+| State | Meaning |
+| --- | --- |
+| `OBSERVED` | The write took effect. |
+| `REFUSED` | Nothing changed. The policy, the arguments or the service said no. |
+| `UNKNOWN` | The write may have taken effect, for example when a service did not answer. Check the target before you retry. |
+
+An agent can pass its own `operation_id` with a write. If it repeats the same call
+with the same `operation_id`, it gets the first receipt back and nothing runs again.
+
+A receipt holds the agent, the tool, a hash of the arguments, the state and the
+time. It never holds the arguments. `receipts.jsonl` takes 10,000 writes, and then
+further writes are refused until you start a new `audit_dir`. Refused writes go to
+`denials.jsonl`, which rotates at 2 MiB, so refusals can never fill the first file.
+
+One process owns an `audit_dir` at a time. `collar` commands that only read can run
+beside it. Message tools have no receipts; a `request_key` does that job.
+
+## What is trusted
+
+You trust the machine, your user account and the files you write: `collar.json`,
+`policy.json`, the catalogs and the keys. They must be outside every shared folder,
+and the server refuses to start if they are not. Anyone who can read a key can act
+as its agent.
+
+Agents, tool arguments, file contents and service replies are not trusted. In
+particular:
+
+- An argument can fill a declared field of a request. It cannot choose the server,
+  the method or the path.
+- A service request goes only to the declared origin. Redirects are not followed.
+  Private, loopback and link-local addresses are refused at connection time unless
+  you allow them, and link-local addresses are always refused.
+- A redactor removes credentials the server uses, and common credential formats, from
+  service results. It is a safety net. Give a service the narrowest key you can.
+- The markers around outside text help a model tell data from instructions. They
+  cannot force it to.
+
+Folders are protected against paths and links that lead out of them. They are not a
+sandbox for other programs that run as the same user.
