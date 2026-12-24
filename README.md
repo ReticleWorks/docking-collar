@@ -10,7 +10,7 @@ store—and the local quick start needs no accounts or hosted services.
 
 <picture>
   <source media="(max-width: 600px)" srcset="docs/architecture-overview-mobile.svg">
-  <img src="docs/architecture-overview.svg" alt="Bring agents to your work, rather than moving your work into each agent. Any agent (local, desktop, web and cloud, or a script) connects through four doors to Docking Collar, which handles policy, many agents at once, file-transfer links and NATS JetStream messaging. It reaches only the work you allow: your folders, 24 starter packs, JSON APIs and MCP servers." width="1080">
+  <img src="docs/architecture-overview.svg" alt="Bring agents to your work. Local, desktop, web and cloud agents, and scripts plug into four ports on Docking Collar: stdio, HTTP, OAuth and CLI. Inside, a policy check comes first, then concurrency, file transfers and NATS JetStream messaging. On the other side are your folders and 24 packs: 11 read and write, 8 read only, and 5 workflows." width="1080">
 </picture>
 
 [See the full architecture](#full-architecture)

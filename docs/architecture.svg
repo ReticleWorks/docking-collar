@@ -2,14 +2,20 @@
   <title id="t">Docking Collar architecture</title>
   <desc id="d">AI agents connect through four doors: a local program over stdio, HTTP with a key, OAuth 2.1 with PKCE, or the collar command line. Local agents include Claude Code, Codex, Gemini CLI, Antigravity, Devin CLI, Amp, Muse Code, OpenCode, Goose, Grok Build, OMP and Hermes Agent. Editors and desktop apps include VS Code, Cursor, Zed, Cline, Claude Desktop and Devin Desktop. Web and cloud agents include Claude.ai, ChatGPT, Codex cloud, Devin cloud, Gemini web and Grok. Scripts, CI jobs, chat bots and your own app can connect too. Docking Collar is one Go binary for Linux and macOS. Many agents can use it at once. A policy check runs on every call: writes are off until granted, and destructive operations are granted by name. Docking Collar keeps service credentials, records file and service writes, keeps paths inside shared folders, moves large files through single-use links, and runs messaging on NATS JetStream. Your folders, services and JetStream server stay where they are. There are 24 starter packs: 11 that read and write, 8 that only read, and 5 ways of working. You can add your own JSON API or MCP server.</desc>
   <style>
-    text { fill:#17252c; }
-    .bg { fill:#fbfaf7; stroke:#d9dcd8; }
-    .core { fill:#e6f0f1; stroke:#1d6c77; }
-    .card { fill:#ffffff; stroke:#c6d0d3; }
-    .chip { fill:#e6f0f1; }
-    .flow { stroke:#1d6c77; }
-    .head, .verb { fill:#1d6c77; }
-    .lead, .body { fill:#4c5b63; }
+    text { fill:#16191d; }
+    .bg { fill:#f4f6f9; stroke:#dde3ea; }
+    .core { fill:#1f2a44; stroke:#1f2a44; }
+    .card { fill:#fbfcfd; stroke:#c3ccd7; }
+    .chip { fill:#e3ebf3; }
+    .flow { stroke:#2e6f95; }
+    .head, .verb { fill:#2e6f95; }
+    .lead, .body { fill:#4b5563; }
+    text.on { fill:#ffffff; }
+    .body.on { fill:#cdd6e4; }
+    .card.on { fill:#2c3a5b; stroke:#4a5b80; }
+    .chip.on { fill:#40517a; }
+    .flow.on { stroke:#7fb2d9; }
+    .head.on { fill:#7fb2d9; }
     text { font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif; }
     .core { stroke-width:1.5; }
     .flow { fill:none; stroke-width:1.75; }
@@ -22,14 +28,15 @@
     .verb { font-size:13.5px; font-weight:600; }
     .mid { text-anchor:middle; }
     @media (prefers-color-scheme: dark) {
-      text { fill:#eaf0f1; }
-      .bg { fill:#10181c; stroke:#2c3a41; }
-      .core { fill:#15292e; stroke:#5fb6c1; }
-      .card { fill:#1b272d; stroke:#3a4b53; }
-      .chip { fill:#2b424a; }
-      .flow { stroke:#5fb6c1; }
-      .head, .verb { fill:#5fb6c1; }
-      .lead, .body { fill:#a9b8be; }
+      text, text.on { fill:#e8eaed; }
+      .bg { fill:#0f1626; stroke:#2c3854; }
+      .core { fill:#0a1020; stroke:#7fb2d9; }
+      .card, .card.on { fill:#202b45; stroke:#42506f; }
+      .chip, .chip.on { fill:#33415f; }
+      .flow, .flow.on { stroke:#7fb2d9; }
+      .head, .head.on { fill:#7fb2d9; }
+      .verb { fill:#8cbde3; }
+      .lead, .body, .body.on { fill:#a7b0be; }
     }
   </style>
   <rect class="bg" x="0.5" y="0.5" width="1079" height="1080" rx="14"/>
@@ -86,46 +93,46 @@
 
   <!-- Docking Collar -->
   <rect class="core" x="312" y="112" width="360" height="920.5" rx="12"/>
-  <text class="column" x="328" y="144">Docking Collar</text>
-  <text class="body" x="328" y="166">One Go binary for Linux and macOS</text>
-  <rect class="card" x="328" y="182" width="328" height="130.5" rx="8"/>
-  <text class="name" x="342" y="207">Four doors</text>
-  <text class="body" x="342" y="227.5">Every way in meets the same policy.</text>
-  <rect class="chip" x="340" y="238.5" width="56" height="27" rx="13.5"/><text class="item mid" x="368" y="256.7">stdio</text>
-  <rect class="chip" x="402" y="238.5" width="96" height="27" rx="13.5"/><text class="item mid" x="450" y="256.7">HTTP + key</text>
-  <rect class="chip" x="340" y="271.5" width="144" height="27" rx="13.5"/><text class="item mid" x="412" y="289.7">OAuth 2.1 + PKCE</text>
-  <rect class="chip" x="490" y="271.5" width="96" height="27" rx="13.5"/><text class="item mid" x="538" y="289.7">collar CLI</text>
-  <rect class="card" x="328" y="330.5" width="328" height="78" rx="8"/>
-  <text class="name" x="342" y="355.5">Many agents at once</text>
-  <text class="body" x="342" y="376">Side by side, each with its own grants.</text>
-  <text class="body" x="342" y="394.5">Writes to a folder take turns.</text>
-  <rect class="card" x="328" y="426.5" width="328" height="116" rx="8"/>
-  <text class="name" x="342" y="451.5">Policy check</text>
-  <text class="body" x="342" y="472">Runs on every call. Writes are off until</text>
-  <text class="body" x="342" y="490.5">granted, destructive ones by name.</text>
-  <rect class="chip" x="340" y="501.5" width="48" height="27" rx="13.5"/><text class="item mid" x="364" y="519.7">read</text>
-  <rect class="chip" x="394" y="501.5" width="56" height="27" rx="13.5"/><text class="item mid" x="422" y="519.7">write</text>
-  <rect class="chip" x="456" y="501.5" width="104" height="27" rx="13.5"/><text class="item mid" x="508" y="519.7">destructive</text>
-  <rect class="card" x="352" y="562.5" width="304" height="78" rx="8"/>
-  <text class="name" x="366" y="587.5">Credential isolation</text>
-  <text class="body" x="366" y="608">Service tokens stay in env vars or</text>
-  <text class="body" x="366" y="626.5">private files, out of every result.</text>
-  <rect class="card" x="352" y="656.5" width="304" height="78" rx="8"/>
-  <text class="name" x="366" y="681.5">Audit receipts</text>
-  <text class="body" x="366" y="702">Each file or service write is recorded,</text>
-  <text class="body" x="366" y="720.5">and refused writes are too.</text>
-  <rect class="card" x="352" y="750.5" width="304" height="78" rx="8"/>
-  <text class="name" x="366" y="775.5">Folder boundary</text>
-  <text class="body" x="366" y="796">Paths stay inside the folders you share.</text>
-  <text class="body" x="366" y="814.5">Symbolic links are refused.</text>
-  <rect class="card" x="352" y="844.5" width="304" height="78" rx="8"/>
-  <text class="name" x="366" y="869.5">File-transfer links</text>
-  <text class="body" x="366" y="890">Move one large file with a link that</text>
-  <text class="body" x="366" y="908.5">works once, for a few minutes.</text>
-  <rect class="card" x="352" y="938.5" width="304" height="78" rx="8"/>
-  <text class="name" x="366" y="963.5">Messaging on NATS JetStream</text>
-  <text class="body" x="366" y="984">Inboxes, topics and replay for agents,</text>
-  <text class="body" x="366" y="1002.5">with stable keys for safe retries.</text>
+  <text class="column on" x="328" y="144">Docking Collar</text>
+  <text class="body on" x="328" y="166">One Go binary for Linux and macOS</text>
+  <rect class="card on" x="328" y="182" width="328" height="130.5" rx="8"/>
+  <text class="name on" x="342" y="207">Four doors</text>
+  <text class="body on" x="342" y="227.5">Every way in meets the same policy.</text>
+  <rect class="chip on" x="340" y="238.5" width="56" height="27" rx="13.5"/><text class="item mid on" x="368" y="256.7">stdio</text>
+  <rect class="chip on" x="402" y="238.5" width="96" height="27" rx="13.5"/><text class="item mid on" x="450" y="256.7">HTTP + key</text>
+  <rect class="chip on" x="340" y="271.5" width="144" height="27" rx="13.5"/><text class="item mid on" x="412" y="289.7">OAuth 2.1 + PKCE</text>
+  <rect class="chip on" x="490" y="271.5" width="96" height="27" rx="13.5"/><text class="item mid on" x="538" y="289.7">collar CLI</text>
+  <rect class="card on" x="328" y="330.5" width="328" height="78" rx="8"/>
+  <text class="name on" x="342" y="355.5">Many agents at once</text>
+  <text class="body on" x="342" y="376">Side by side, each with its own grants.</text>
+  <text class="body on" x="342" y="394.5">Writes to a folder take turns.</text>
+  <rect class="card on" x="328" y="426.5" width="328" height="116" rx="8"/>
+  <text class="name on" x="342" y="451.5">Policy check</text>
+  <text class="body on" x="342" y="472">Runs on every call. Writes are off until</text>
+  <text class="body on" x="342" y="490.5">granted, destructive ones by name.</text>
+  <rect class="chip on" x="340" y="501.5" width="48" height="27" rx="13.5"/><text class="item mid on" x="364" y="519.7">read</text>
+  <rect class="chip on" x="394" y="501.5" width="56" height="27" rx="13.5"/><text class="item mid on" x="422" y="519.7">write</text>
+  <rect class="chip on" x="456" y="501.5" width="104" height="27" rx="13.5"/><text class="item mid on" x="508" y="519.7">destructive</text>
+  <rect class="card on" x="352" y="562.5" width="304" height="78" rx="8"/>
+  <text class="name on" x="366" y="587.5">Credential isolation</text>
+  <text class="body on" x="366" y="608">Service tokens stay in env vars or</text>
+  <text class="body on" x="366" y="626.5">private files, out of every result.</text>
+  <rect class="card on" x="352" y="656.5" width="304" height="78" rx="8"/>
+  <text class="name on" x="366" y="681.5">Audit receipts</text>
+  <text class="body on" x="366" y="702">Each file or service write is recorded,</text>
+  <text class="body on" x="366" y="720.5">and refused writes are too.</text>
+  <rect class="card on" x="352" y="750.5" width="304" height="78" rx="8"/>
+  <text class="name on" x="366" y="775.5">Folder boundary</text>
+  <text class="body on" x="366" y="796">Paths stay inside the folders you share.</text>
+  <text class="body on" x="366" y="814.5">Symbolic links are refused.</text>
+  <rect class="card on" x="352" y="844.5" width="304" height="78" rx="8"/>
+  <text class="name on" x="366" y="869.5">File-transfer links</text>
+  <text class="body on" x="366" y="890">Move one large file with a link that</text>
+  <text class="body on" x="366" y="908.5">works once, for a few minutes.</text>
+  <rect class="card on" x="352" y="938.5" width="304" height="78" rx="8"/>
+  <text class="name on" x="366" y="963.5">Messaging on NATS JetStream</text>
+  <text class="body on" x="366" y="984">Inboxes, topics and replay for agents,</text>
+  <text class="body on" x="366" y="1002.5">with stable keys for safe retries.</text>
 
   <!-- Your work -->
   <text class="column" x="722" y="144">Your work, where it lives</text>
@@ -182,35 +189,35 @@
   <path class="flow" d="M268 540.3H290"/>
   <path class="flow" d="M268 717.8H290"/>
   <path class="flow" d="M268 878.8H290"/>
-  <path class="flow" d="M290 247H321"/>
-  <path class="head" d="M327 247l-8 -4.5v9z"/>
+  <path class="flow" d="M290 247H312"/><path class="flow on" d="M312 247H321"/>
+  <path class="head on" d="M327 247l-8 -4.5v9z"/>
 
   <!-- Doors, then agents, then the policy check -->
-  <path class="flow" d="M492 312.5V323.5"/>
-  <path class="head" d="M492 329.5l-4.5 -8h9z"/>
-  <path class="flow" d="M492 408.5V419.5"/>
-  <path class="head" d="M492 425.5l-4.5 -8h9z"/>
+  <path class="flow on" d="M492 312.5V323.5"/>
+  <path class="head on" d="M492 329.5l-4.5 -8h9z"/>
+  <path class="flow on" d="M492 408.5V419.5"/>
+  <path class="head on" d="M492 425.5l-4.5 -8h9z"/>
 
   <!-- The policy check runs before each capability -->
-  <path class="flow" d="M338 542.5V977.5H345"/>
-  <path class="flow" d="M338 601.5H345"/>
-  <path class="flow" d="M338 695.5H345"/>
-  <path class="flow" d="M338 789.5H345"/>
-  <path class="flow" d="M338 883.5H345"/>
-  <path class="head" d="M351 601.5l-8 -4.5v9z"/>
-  <path class="head" d="M351 695.5l-8 -4.5v9z"/>
-  <path class="head" d="M351 789.5l-8 -4.5v9z"/>
-  <path class="head" d="M351 883.5l-8 -4.5v9z"/>
-  <path class="head" d="M351 977.5l-8 -4.5v9z"/>
+  <path class="flow on" d="M338 542.5V977.5H345"/>
+  <path class="flow on" d="M338 601.5H345"/>
+  <path class="flow on" d="M338 695.5H345"/>
+  <path class="flow on" d="M338 789.5H345"/>
+  <path class="flow on" d="M338 883.5H345"/>
+  <path class="head on" d="M351 601.5l-8 -4.5v9z"/>
+  <path class="head on" d="M351 695.5l-8 -4.5v9z"/>
+  <path class="head on" d="M351 789.5l-8 -4.5v9z"/>
+  <path class="head on" d="M351 883.5l-8 -4.5v9z"/>
+  <path class="head on" d="M351 977.5l-8 -4.5v9z"/>
 
   <!-- Capabilities reach your work -->
-  <path class="flow" d="M656 601.5H715"/>
+  <path class="flow on" d="M656 601.5H672"/><path class="flow" d="M672 601.5H715"/>
   <path class="head" d="M721 601.5l-8 -4.5v9z"/>
-  <path class="flow" d="M656 789.5H715"/>
+  <path class="flow on" d="M656 789.5H672"/><path class="flow" d="M672 789.5H715"/>
   <path class="head" d="M721 789.5l-8 -4.5v9z"/>
-  <path class="flow" d="M656 883.5H715"/>
+  <path class="flow on" d="M656 883.5H672"/><path class="flow" d="M672 883.5H715"/>
   <path class="head" d="M721 883.5l-8 -4.5v9z"/>
-  <path class="flow" d="M656 977.5H715"/>
+  <path class="flow on" d="M656 977.5H672"/><path class="flow" d="M672 977.5H715"/>
   <path class="head" d="M721 977.5l-8 -4.5v9z"/>
 
   <!-- Note -->

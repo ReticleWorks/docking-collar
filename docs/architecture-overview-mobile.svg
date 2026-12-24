@@ -1,58 +1,158 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 576" width="400" height="576" role="img" aria-labelledby="ot od">
-  <title id="ot">Docking Collar overview: bring agents to your work</title>
-  <desc id="od">Local agents, desktop apps, web and cloud agents, and scripts connect through four doors to Docking Collar. Docking Collar checks policy, serves many agents at once, provides file-transfer links, and runs messaging on NATS JetStream. It connects them to your work: your folders, 24 starter packs, JSON APIs and MCP servers.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 692" width="400" height="692" role="img" aria-labelledby="ot od">
+  <title id="ot">Docking Collar: bring agents to your work</title>
+  <desc id="od">Agents bring themselves to your work. Local, desktop, web and cloud agents, and scripts, each plug into one of four ports on Docking Collar: stdio, HTTP, OAuth or CLI. Inside, every call passes the policy first. Concurrency, file transfers and NATS JetStream messaging are separate parts. On the other side are your folders and 24 packs: 11 that read and write, 8 that only read, and 5 workflows.</desc>
   <style>
-    text { fill:#17252c; text-anchor:middle; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif; }
-    .bg { fill:#fbfaf7; stroke:#d9dcd8; }
-    .card { fill:#ffffff; stroke:#aebcc0; stroke-width:1.5; }
-    .core { fill:#1d6c77; stroke:#1d6c77; stroke-width:1.5; }
-    .flow { fill:none; stroke:#1d6c77; stroke-width:3; }
-    .head, .verb { fill:#1d6c77; }
-    .lead { fill:#4c5b63; font-size:15.5px; }
-    .title { font-size:25px; font-weight:700; }
-    .name { font-size:20px; font-weight:700; }
-    .item { font-size:16.5px; font-weight:500; }
-    .verb { font-size:16px; font-weight:650; }
-    .on { fill:#ffffff; }
+    text { fill:#16191d; font-family:'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', Arial, sans-serif; }
+    .bg { fill:#f4f6f9; stroke:#dde3ea; }
+    .tile { fill:#fbfcfd; stroke:#c3ccd7; }
+    .group { fill:#e9edf2; stroke:#c3ccd7; }
+    .collar { fill:#1f2a44; stroke:#1f2a44; }
+    .module { fill:#2c3a5b; stroke:#4a5b80; }
+    .plug { fill:#fbfcfd; stroke:#2e6f95; stroke-width:1.75; }
+    .nose { fill:#2e6f95; }
+    .socket { fill:#0f1626; stroke:#7fb2d9; stroke-width:1.5; }
+    .wire { fill:none; stroke:#2e6f95; stroke-width:2.25; }
+    .inner { fill:none; stroke:#7fb2d9; stroke-width:2.25; stroke-linecap:round; stroke-linejoin:round; }
+    .icon { fill:none; stroke:#2e6f95; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; }
+    .icon.on { stroke:#a9d0ec; }
+    .unit { fill:#2e6f95; stroke:#2e6f95; stroke-width:1.5; }
+    .hollow { fill:none; stroke:#2e6f95; stroke-width:1.5; }
+    .title { font-size:26px; font-weight:700; letter-spacing:-0.012em; }
+    .head { fill:#4b5563; font-size:14px; font-weight:600; }
+    .name { font-size:19px; font-weight:700; }
+    .label { font-size:14.5px; font-weight:600; }
+    .tag, .count { font-family:'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace; font-size:14px; font-weight:600; }
+    .count { fill:#4b5563; }
+    .on-navy { fill:#ffffff; }
+    .mid { text-anchor:middle; }
+    .end { text-anchor:end; }
     @media (prefers-color-scheme: dark) {
-      text { fill:#eaf0f1; }
-      .bg { fill:#10181c; stroke:#2c3a41; }
-      .card { fill:#1b272d; stroke:#4a5e67; }
-      .core { stroke:#5fb6c1; }
-      .flow { stroke:#5fb6c1; }
-      .head, .verb { fill:#5fb6c1; }
-      .lead { fill:#a9b8be; }
-      .on { fill:#ffffff; }
+      text { fill:#e8eaed; }
+      .bg { fill:#0f1626; stroke:#2c3854; }
+      .tile { fill:#202b45; stroke:#42506f; }
+      .group { fill:#172036; stroke:#2c3854; }
+      .collar { fill:#0a1020; stroke:#7fb2d9; }
+      .module { fill:#202b45; stroke:#42506f; }
+      .plug { fill:#202b45; stroke:#7fb2d9; }
+      .nose { fill:#7fb2d9; }
+      .wire { stroke:#7fb2d9; }
+      .icon, .icon.on { stroke:#8cbde3; }
+      .unit { fill:#7fb2d9; stroke:#7fb2d9; }
+      .hollow { stroke:#7fb2d9; }
+      .head, .count { fill:#a7b0be; }
+      .on-navy { fill:#e8eaed; }
     }
   </style>
-  <rect class="bg" x="0.5" y="0.5" width="399" height="575" rx="14"/>
-  <text class="title" x="200" y="44">Bring agents to your work</text>
-  <text class="lead" x="200" y="70">rather than moving your work into each agent.</text>
-  
-  <rect class="card" x="16" y="92" width="368" height="122" rx="12"/>
-  <text class="name" x="200" y="126">Any agent</text>
-  <text class="item" x="110" y="160">Local</text>
-  <text class="item" x="290" y="160">Desktop</text>
-  <text class="item" x="110" y="191">Web and cloud</text>
-  <text class="item" x="290" y="191">Scripts</text>
-  <path class="flow" d="M200 221V246"/>
-  <path class="head" d="M200 257l-8 -14h16z"/>
-  <text class="verb" x="244" y="243">4 doors</text>
-  
-  <rect class="core" x="16" y="264" width="368" height="122" rx="12"/>
-  <text class="name on" x="200" y="298">Docking Collar</text>
-  <text class="item on" x="110" y="332">Policy</text>
-  <text class="item on" x="290" y="332">Many agents</text>
-  <text class="item on" x="110" y="363">File links</text>
-  <text class="item on" x="290" y="363">NATS JetStream</text>
-  <path class="flow" d="M200 393V418"/>
-  <path class="head" d="M200 429l-8 -14h16z"/>
-  <text class="verb" x="260" y="415">you allow</text>
-  
-  <rect class="card" x="16" y="436" width="368" height="122" rx="12"/>
-  <text class="name" x="200" y="470">Your work</text>
-  <text class="item" x="110" y="504">Folders</text>
-  <text class="item" x="290" y="504">24 starter packs</text>
-  <text class="item" x="110" y="535">JSON APIs</text>
-  <text class="item" x="290" y="535">MCP servers</text>
+  <rect class="bg" x="0.5" y="0.5" width="399" height="691" rx="10"/>
+
+  <!-- Headline -->
+  <text class="title" x="16" y="42">Bring agents to your work</text>
+
+  <!-- Collar -->
+  <rect class="collar" x="16" y="208" width="368" height="224" rx="10"/>
+  <text class="name mid on-navy" x="200" y="253">Docking Collar</text>
+
+  <!-- Agents, ports and doors -->
+  <rect class="tile" x="16" y="64" width="86" height="68" rx="6"/>
+  <g class="icon" transform="translate(46 72) scale(1.083)"><rect x="2.5" y="4" width="19" height="16" rx="2"/><path d="M6.5 9l3 3-3 3M12.5 15.5h5"/></g>
+  <text class="label mid" x="59" y="121">Local</text>
+  <path class="wire" d="M59 132V158"/>
+  <rect class="socket" x="45" y="201" width="28" height="18" rx="4"/>
+  <rect class="nose" x="52" y="188" width="14" height="24" rx="2"/>
+  <rect class="plug" x="25" y="158" width="68" height="32" rx="6"/>
+  <text class="tag mid" x="59" y="179">stdio</text>
+  <rect class="tile" x="110" y="64" width="86" height="68" rx="6"/>
+  <g class="icon" transform="translate(140 72) scale(1.083)"><rect x="2.5" y="3.5" width="19" height="13" rx="2"/><path d="M12 16.5v4M8 20.5h8M2.5 8h19"/></g>
+  <text class="label mid" x="153" y="121">Desktop</text>
+  <path class="wire" d="M153 132V158"/>
+  <rect class="socket" x="139" y="201" width="28" height="18" rx="4"/>
+  <rect class="nose" x="146" y="188" width="14" height="24" rx="2"/>
+  <rect class="plug" x="119" y="158" width="68" height="32" rx="6"/>
+  <text class="tag mid" x="153" y="179">HTTP</text>
+  <rect class="tile" x="204" y="64" width="86" height="68" rx="6"/>
+  <g class="icon" transform="translate(234 72) scale(1.083)"><path d="M7 19h10.5a4.2 4.2 0 0 0 .7-8.3A6.3 6.3 0 0 0 6.1 9.4 4.9 4.9 0 0 0 7 19z"/></g>
+  <text class="label mid" x="247" y="121">Web</text>
+  <path class="wire" d="M247 132V158"/>
+  <rect class="socket" x="233" y="201" width="28" height="18" rx="4"/>
+  <rect class="nose" x="240" y="188" width="14" height="24" rx="2"/>
+  <rect class="plug" x="213" y="158" width="68" height="32" rx="6"/>
+  <text class="tag mid" x="247" y="179">OAuth</text>
+  <rect class="tile" x="298" y="64" width="86" height="68" rx="6"/>
+  <g class="icon" transform="translate(328 72) scale(1.083)"><path d="M8.5 7L3.5 12l5 5M15.5 7l5 5-5 5M13.5 4.5l-3 15"/></g>
+  <text class="label mid" x="341" y="121">Scripts</text>
+  <path class="wire" d="M341 132V158"/>
+  <rect class="socket" x="327" y="201" width="28" height="18" rx="4"/>
+  <rect class="nose" x="334" y="188" width="14" height="24" rx="2"/>
+  <rect class="plug" x="307" y="158" width="68" height="32" rx="6"/>
+  <text class="tag mid" x="341" y="179">CLI</text>
+
+  <!-- Policy sits in front of everything else -->
+  <rect class="module" x="25" y="268" width="350" height="48" rx="6"/>
+  <g class="icon on" transform="translate(150 277) scale(1.25)"><path d="M12 2.5l8 3v6c0 5-3.4 8.4-8 10-4.6-1.6-8-5-8-10v-6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></g>
+  <text class="label on-navy" x="190" y="297">Policy</text>
+  <path class="inner" d="M82 316V329M77 324L82 329L87 324"/>
+  <rect class="module" x="25" y="334" width="114" height="74" rx="6"/>
+  <g class="icon on" transform="translate(68 344) scale(1.167)"><circle cx="5" cy="5" r="2.2"/><circle cx="5" cy="12" r="2.2"/><circle cx="5" cy="19" r="2.2"/><path d="M9.5 5h11M9.5 12h11M9.5 19h11M18 2.5L20.5 5 18 7.5M18 9.5l2.5 2.5-2.5 2.5M18 16.5l2.5 2.5-2.5 2.5"/></g>
+  <text class="label mid on-navy" x="82" y="394">Concurrency</text>
+  <path class="inner" d="M200 316V329M195 324L200 329L205 324"/>
+  <rect class="module" x="143" y="334" width="114" height="74" rx="6"/>
+  <g class="icon on" transform="translate(186 344) scale(1.167)"><path d="M12.5 2.5H5a1.5 1.5 0 0 0-1.5 1.5v16A1.5 1.5 0 0 0 5 21.5h5M12.5 2.5l5 5v2M12.5 2.5v5h5M14.5 21v-7.5M12 16l2.5-2.5L17 16M20 13.5V21M17.5 18.5L20 21l2.5-2.5"/></g>
+  <text class="label mid on-navy" x="200" y="394">Transfers</text>
+  <path class="inner" d="M318 316V329M313 324L318 329L323 324"/>
+  <rect class="module" x="261" y="334" width="114" height="74" rx="6"/>
+  <g class="icon on" transform="translate(304 344) scale(1.167)"><path d="M2 6.5c3.3-3 6.7-3 10 0s6.7 3 10 0M2 12c3.3-3 6.7-3 10 0s6.7 3 10 0M2 17.5c3.3-3 6.7-3 10 0s6.7 3 10 0"/></g>
+  <text class="label mid on-navy" x="318" y="394">JetStream</text>
+
+  <!-- Your work -->
+  <rect class="socket" x="50" y="421" width="28" height="18" rx="4"/>
+  <rect class="nose" x="57" y="428" width="14" height="24" rx="2"/>
+  <path class="wire" d="M64 452V470"/>
+  <rect class="tile" x="16" y="470" width="96" height="206" rx="6"/>
+  <g class="icon" transform="translate(42 536) scale(1.8330000000000002)"><path d="M2.5 6.5A1.5 1.5 0 0 1 4 5h5l2.5 3H20a1.5 1.5 0 0 1 1.5 1.5v9A1.5 1.5 0 0 1 20 20H4a1.5 1.5 0 0 1-1.5-1.5z"/></g>
+  <text class="label mid" x="64" y="604">Folders</text>
+  <rect class="socket" x="240" y="421" width="28" height="18" rx="4"/>
+  <rect class="nose" x="247" y="428" width="14" height="24" rx="2"/>
+  <path class="wire" d="M254 452V470"/>
+  <rect class="group" x="124" y="470" width="260" height="206" rx="8"/>
+  <text class="head" x="146" y="493">24 packs</text>
+  <rect class="tile" x="134" y="504" width="240" height="49" rx="5"/>
+  <g class="icon" transform="translate(146 516) scale(1.042)"><path d="M4 20l1.2-4.8L16 4.4a1.9 1.9 0 0 1 2.7 0l.9.9a1.9 1.9 0 0 1 0 2.7L8.8 18.8zM14 6.5l3.5 3.5"/></g>
+  <text class="label" x="184" y="525">Read + write</text>
+  <text class="count end" x="362" y="525">11</text>
+  <rect class="unit" x="184" y="535" width="8" height="8" rx="1.5"/>
+  <rect class="unit" x="196.5" y="535" width="8" height="8" rx="1.5"/>
+  <rect class="unit" x="209" y="535" width="8" height="8" rx="1.5"/>
+  <rect class="unit" x="221.5" y="535" width="8" height="8" rx="1.5"/>
+  <rect class="unit" x="234" y="535" width="8" height="8" rx="1.5"/>
+  <rect class="unit" x="246.5" y="535" width="8" height="8" rx="1.5"/>
+  <rect class="unit" x="259" y="535" width="8" height="8" rx="1.5"/>
+  <rect class="unit" x="271.5" y="535" width="8" height="8" rx="1.5"/>
+  <rect class="unit" x="284" y="535" width="8" height="8" rx="1.5"/>
+  <rect class="unit" x="296.5" y="535" width="8" height="8" rx="1.5"/>
+  <rect class="unit" x="309" y="535" width="8" height="8" rx="1.5"/>
+  <rect class="tile" x="134" y="559" width="240" height="49" rx="5"/>
+  <g class="icon" transform="translate(146 571) scale(1.042)"><path d="M2 12c2.5-4.5 6-6.7 10-6.7S19.5 7.5 22 12c-2.5 4.5-6 6.7-10 6.7S4.5 16.5 2 12z"/><circle cx="12" cy="12" r="3"/></g>
+  <text class="label" x="184" y="580">Read only</text>
+  <text class="count end" x="362" y="580">8</text>
+  <rect class="hollow" x="184" y="590" width="8" height="8" rx="1.5"/>
+  <rect class="hollow" x="196.5" y="590" width="8" height="8" rx="1.5"/>
+  <rect class="hollow" x="209" y="590" width="8" height="8" rx="1.5"/>
+  <rect class="hollow" x="221.5" y="590" width="8" height="8" rx="1.5"/>
+  <rect class="hollow" x="234" y="590" width="8" height="8" rx="1.5"/>
+  <rect class="hollow" x="246.5" y="590" width="8" height="8" rx="1.5"/>
+  <rect class="hollow" x="259" y="590" width="8" height="8" rx="1.5"/>
+  <rect class="hollow" x="271.5" y="590" width="8" height="8" rx="1.5"/>
+  <rect class="tile" x="134" y="614" width="240" height="49" rx="5"/>
+  <g class="icon" transform="translate(146 626) scale(1.042)"><circle cx="5" cy="12" r="2.7"/><circle cx="19" cy="5.5" r="2.7"/><circle cx="19" cy="18.5" r="2.7"/><path d="M7.5 10.8l9-4.2M7.5 13.2l9 4.2"/></g>
+  <text class="label" x="184" y="635">Workflows</text>
+  <text class="count end" x="362" y="635">5</text>
+  <circle class="unit" cx="188" cy="649" r="4"/>
+  <path class="wire" d="M192 649H196.5"/>
+  <circle class="unit" cx="200.5" cy="649" r="4"/>
+  <path class="wire" d="M204.5 649H209"/>
+  <circle class="unit" cx="213" cy="649" r="4"/>
+  <path class="wire" d="M217 649H221.5"/>
+  <circle class="unit" cx="225.5" cy="649" r="4"/>
+  <path class="wire" d="M229.5 649H234"/>
+  <circle class="unit" cx="238" cy="649" r="4"/>
 </svg>
