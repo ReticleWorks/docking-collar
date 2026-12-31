@@ -112,6 +112,18 @@ What it does and does not do:
 Approve only a login that you started yourself. Anyone who knows the approval secret can
 become any agent in `agents`, so give those agents narrow grants.
 
+## Tool approvals
+
+Every tool lists `readOnlyHint`, `destructiveHint`, `idempotentHint` and `openWorldHint`,
+even when false. This lets a hosted OAuth client distinguish a read or an additive
+create from an overwrite, update or delete. The client decides when to ask for
+approval. The server still checks the policy on every call.
+
+After a release, run [`collar doctor --mcp`](cli.md#collar-doctor) against the HTTPS
+address. Then try a permitted read and, if granted, create a test item. Reload the
+web app and check that both permission choices persist before disconnecting a
+working app.
+
 ## Which clients can connect
 
 A client must support remote MCP servers over Streamable HTTP, and either let you set the

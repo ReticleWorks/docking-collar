@@ -110,8 +110,8 @@ func (a *application) registerFiles(context.Context) error {
 		if err := a.server.Register(mcp.NativeTool{
 			Name: name, Family: mcp.Files, Description: fileDescription(route), InputSchema: fileSchema(route), Allow: allow,
 			AuthorizeAs: func(args json.RawMessage) string { canonical, _, _ := engine.Resolve(name, args); return canonical },
-			Annotations: map[string]bool{"readOnlyHint": !route.Write, "openWorldHint": false,
-				"destructiveHint": route.Write && !slices.Contains([]string{"append_file", "make_dir", "copy_file"}, route.Verb)},
+			Annotations: mcp.Annotations{ReadOnly: !route.Write, Idempotent: !route.Write || route.Verb == "make_dir" || route.Verb == "copy_file",
+				Destructive: route.Write && !slices.Contains([]string{"append_file", "make_dir", "copy_file"}, route.Verb)},
 			BatchSafe: !route.Write,
 			Denied: func(ctx context.Context, call mcp.NativeCall) string {
 				canonical, target, ok := engine.Resolve(name, call.Arguments)

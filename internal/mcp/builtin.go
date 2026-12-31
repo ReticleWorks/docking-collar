@@ -38,7 +38,7 @@ var builtins = map[string]builtin{}
 func init() {
 	add := func(name, description, schema string, read bool, run func(*Server, context.Context, callFrame) outcome) {
 		builtins[name] = builtin{tool{name, description, json.RawMessage(schema),
-			map[string]bool{"readOnlyHint": read, "openWorldHint": false}, Connector}, run}
+			Annotations{ReadOnly: read, Idempotent: read, Destructive: !read}, Connector}, run}
 	}
 	add(authority.CapabilitiesTool, "Show who you are, your grants and the tools you can call. Pass service to list one group: files, messages, services or connector.",
 		`{"type":"object","properties":{"service":{"type":"string","enum":["files","messages","services","connector"]},"cursor":{"type":"string","description":"next_cursor from an earlier page."},"limit":{"type":"integer","minimum":1,"default":50}},"additionalProperties":false}`,

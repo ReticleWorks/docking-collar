@@ -74,7 +74,7 @@ func Run(ctx context.Context, args []string, in io.Reader, out, stderr io.Writer
 	tokenFile := flags.String("token-file", "", "act as the agent whose bearer is in this `FILE`, instead of COLLAR_BEARER or bearer_file")
 	compact := flags.Bool("compact", false, "offer one tool for each group instead of every tool")
 	var address, track, path *string
-	var stdio, remote *bool
+	var stdio, remote, checkMCP *bool
 	if name == "serve" {
 		stdio = flags.Bool("stdio", false, "serve one client over standard input and output")
 		address = flags.String("http", "", "listen on this `ADDRESS`, for example 127.0.0.1:8787")
@@ -83,11 +83,15 @@ func Run(ctx context.Context, args []string, in io.Reader, out, stderr io.Writer
 		address = flags.String("http", "", "use the running server at this `URL` instead of starting one")
 	}
 	if name == "doctor" {
+		checkMCP = flags.Bool("mcp", false, "check sign-in, tool annotations and a safe read on --http URL instead of folders")
 		track = flags.String("track", "", "check only this `FOLDER`")
 		path = flags.String("path", "", "read this `FILE` in the folder instead of listing it")
 	}
 	if err := flags.Parse(args); err != nil {
 		return helpShown(err)
+	}
+	if name == "doctor" && *checkMCP && (*address == "" || *track != "" || *path != "" || flags.NArg() != 0) {
+		return errors.New("doctor --mcp needs --http URL and takes no folder or file")
 	}
 	config, err := loadConfig(*configFile)
 	if err != nil {
@@ -130,6 +134,9 @@ func Run(ctx context.Context, args []string, in io.Reader, out, stderr io.Writer
 	if name == "doctor" {
 		if flags.NArg() != 0 {
 			return errors.New("doctor takes options only")
+		}
+		if *checkMCP {
+			return doctorMCP(ctx, client, out)
 		}
 		return doctor(ctx, client, config, *track, *path, out)
 	}

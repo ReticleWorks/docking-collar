@@ -1,4 +1,15 @@
 mcp_servers:
   docking_collar:
+    lazy: false  # Load schemas before the first scheduled or webhook turn.
     command: "/path/to/collar"
     args: ["serve", "--stdio", "--config", "/path/to/my-collar/collar.json"]
+
+tools:
+  tool_search:
+    # Discovery uses the smaller of threshold_pct of context (default 5%) and
+    # listing_max_tokens. At 240k+ tokens, this allows full multi-service
+    # catalogs up to 12,000 tokens instead of the default 4,000.
+    listing_max_tokens: 12000
+
+# A single profile needs no gateway flag. For a dedicated gateway, set
+# gateway.standalone: true in the named profile's config.yaml (temporary shim).

@@ -181,7 +181,7 @@ func (a *application) registerReceipts(context.Context) error {
 		Description: "Read the receipt of one of your writes or refused writes by its action_id.",
 		InputSchema: json.RawMessage(`{"type":"object","properties":{"action_id":{"type":"string"}},"required":["action_id"],"additionalProperties":false}`),
 		Allow:       func(authority.Principal) bool { return true },
-		Annotations: map[string]bool{"readOnlyHint": true, "openWorldHint": false}, BatchSafe: true,
+		Annotations: mcp.Annotations{ReadOnly: true, Idempotent: true}, BatchSafe: true,
 		Handle: func(ctx context.Context, call mcp.NativeCall) mcp.NativeResult {
 			var args struct {
 				ActionID string `json:"action_id"`

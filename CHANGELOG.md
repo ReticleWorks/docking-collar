@@ -3,6 +3,12 @@
 This project uses [semantic versioning](https://semver.org/). Until 1.0, a minor
 version can change the configuration.
 
+## Unreleased
+
+- Every tool and compact router reports all four MCP hints.
+- `collar doctor --mcp --http URL` checks sign-in, tool hints and a permitted read.
+- Both Hermes Agent starters load schemas on the first turn and show larger catalogs.
+
 ## 0.4.0
 
 ### Added
