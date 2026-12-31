@@ -180,6 +180,9 @@ func (s RouteSpec) MayReplace() bool {
 	if s.Effect != Write {
 		return s.Effect == Destructive
 	}
+	if strings.Contains(s.Operation, "_or_update") || strings.Contains(s.Operation, "_or_replace") || strings.Contains(s.Operation, "upsert") {
+		return true
+	}
 	verb, _, _ := strings.Cut(s.Operation, "_")
 	return verb != "create" && verb != "add" && verb != "append"
 }

@@ -43,8 +43,18 @@ func TestCatalogAnnotations(t *testing.T) {
 	f.grant(t, "writer", object{"services": []string{"tasks", "docs"}, "service_writes": []string{"tasks", "tasks/remove"}})
 	s := f.serve(t)
 	hints := catalogHints(t, f, s.url)
-	for _, name := range []string{"documents_read", "workspace_make_dir", "workspace_copy_file", "file_transfer_download", "tasks_get", "tasks_create"} {
+	for _, name := range []string{"documents_read", "workspace_make_dir", "workspace_copy_file", "file_transfer_download", "describe_tool"} {
 		if hints[name]["destructiveHint"] != false || hints[name]["openWorldHint"] != false {
+			t.Errorf("%s: %v", name, hints[name])
+		}
+	}
+	for _, name := range []string{"tasks_get", "tasks_create", "tasks_update_task", "tasks_remove", "svc_docs_search"} {
+		if hints[name]["openWorldHint"] != true {
+			t.Errorf("%s: %v", name, hints[name])
+		}
+	}
+	for _, name := range []string{"tasks_get", "tasks_create"} {
+		if hints[name]["destructiveHint"] != false {
 			t.Errorf("%s: %v", name, hints[name])
 		}
 	}
@@ -54,7 +64,7 @@ func TestCatalogAnnotations(t *testing.T) {
 		}
 	}
 	compact := catalogHints(t, f, s.url, "--compact")
-	if hints["svc_docs_search"]["openWorldHint"] != true || compact["services_call"]["openWorldHint"] != true || compact["files_call"]["destructiveHint"] != true {
+	if hints["call_tool"]["openWorldHint"] != false || compact["core_call"]["openWorldHint"] != false || compact["services_call"]["openWorldHint"] != true || compact["files_call"]["destructiveHint"] != true {
 		t.Errorf("compact: %v", compact)
 	}
 }
@@ -66,7 +76,10 @@ func TestMessageAnnotations(t *testing.T) {
 	if hints["agent_message_subscribe"]["destructiveHint"] != false || hints["agent_message_reply"]["destructiveHint"] != true || hints["agent_message_view"]["readOnlyHint"] != true {
 		t.Error("wrong message annotations")
 	}
-	catalogHints(t, f, s.url, "--compact")
+	compact := catalogHints(t, f, s.url, "--compact")
+	if hints["agent_message_reply"]["openWorldHint"] != false || compact["messaging_call"]["openWorldHint"] != false {
+		t.Error("local messaging must be closed world")
+	}
 }
 
 func TestDoctorMCP(t *testing.T) {
@@ -76,6 +89,9 @@ func TestDoctorMCP(t *testing.T) {
 	requireFailure(t, "--http", args...)
 	args = append(args, "--http", s.url)
 	if out := requireRun(t, args...); !strings.Contains(out, `"read":"passed"`) {
+		t.Fatal(out)
+	}
+	if out := requireRun(t, append(args, "--compact")...); !strings.Contains(out, `"read":"skipped"`) {
 		t.Fatal(out)
 	}
 	f.grant(t, "reader", object{"tools": []string{"documents_read"}})

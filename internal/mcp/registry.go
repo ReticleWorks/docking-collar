@@ -107,12 +107,6 @@ func (s *Server) visible(ctx context.Context, p authority.Principal) []tool {
 			tools = append(tools, tool{def.Name, def.Description, def.InputSchema, def.Annotations, def.Family})
 		}
 	}
-	// call_tool can reach any visible service.
-	for i := range tools {
-		if tools[i].Name == "call_tool" {
-			tools[i].Annotations.OpenWorld = slices.ContainsFunc(tools, func(t tool) bool { return t.Annotations.OpenWorld })
-		}
-	}
 	slices.SortFunc(tools, func(a, b tool) int { return strings.Compare(a.Name, b.Name) })
 	return tools
 }

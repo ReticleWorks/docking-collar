@@ -64,8 +64,13 @@ Good to know:
 - **Large files.** [Transfer links](transfers.md) come only from a server over HTTP, which is door 2.
 - **Service tokens.** A client usually does not pass your shell's variables on. Use `file:` references, as the [packs](../packs#how-tokens-are-kept) do.
 - **Hermes Agent.** Both starters set `lazy: false` so scheduled jobs and webhooks see schemas
-  on the first turn. `tools.tool_search.listing_max_tokens: 12000` keeps larger catalogs visible
-  to smaller models. For a standalone profile, set `gateway.multiplex_profiles: false`.
+  on the first turn. Hermes caps discovery at the smaller of `threshold_pct` of the context
+  (default 5%) and `tools.tool_search.listing_max_tokens`. Setting the latter to
+  `12000` lets models with at least 240,000 tokens of context see full multi-service
+  catalogs up to 12,000 tokens instead of truncating at the default 4,000.
+  A single profile needs no gateway flag. For a dedicated gateway, set
+  `gateway.standalone: true` in the named profile’s `config.yaml` as a temporary
+  compatibility shim.
 - **Gemini CLI** wants no underscore in a server name, so its entry is called `docking-collar`.
 - **Muse Code** does not start if `settings.json` has no `"schema_version": 1`.
 - **OpenCode** V2 expects servers under `mcp.servers`, not directly under `mcp`.

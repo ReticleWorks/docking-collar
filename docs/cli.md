@@ -49,7 +49,9 @@ collar doctor --mcp --config my-collar/collar.json --http http://127.0.0.1:8787/
 This checks that the server accepts the key, identifies the agent and lists at least
 one tool with all four MCP hints on every entry. It calls `describe_tool` to read the
 schema of `connector_capabilities` when listed. Otherwise the report says `"read":"skipped"`.
-Use `--compact` to check the routers. A failure names the check and exits with status 1.
+`collar doctor --mcp --compact` checks authentication, `tools/list` and all four
+annotation keys on each router. It reports `"read":"skipped"` because the compact
+catalog omits `describe_tool`. A failure names the check and exits with status 1.
 The report leaves out keys, grants and tool results.
 
 ## collar configure

@@ -107,7 +107,7 @@ func (a *application) registerHTTPServices(context.Context) error {
 			Name: name, Family: mcp.Services, Description: route.Description, InputSchema: schema, Profiles: route.Profiles,
 			Unlisted:    name != route.Name,
 			AuthorizeAs: func(json.RawMessage) string { return route.Name },
-			Annotations: mcp.Annotations{ReadOnly: readOnly, Idempotent: readOnly, Destructive: route.MayReplace()},
+			Annotations: mcp.Annotations{ReadOnly: readOnly, Idempotent: readOnly, Destructive: route.MayReplace(), OpenWorld: true},
 			Allow:       func(p authority.Principal) bool { return serviceGrant(p, service, route) == nil },
 			Denied: func(_ context.Context, call mcp.NativeCall) string {
 				if !readOnly {

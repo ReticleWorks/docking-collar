@@ -60,6 +60,8 @@ func doctorMCP(ctx context.Context, c *client, out io.Writer) error {
 			describe = true
 		}
 	}
+	// Compact catalogs expose only routers. Authentication, tools/list and all
+	// four hints are checked above, but there is no describe_tool to probe.
 	read := "skipped"
 	if describe {
 		req := invoke(4, "describe_tool", map[string]string{"name": authority.CapabilitiesTool})

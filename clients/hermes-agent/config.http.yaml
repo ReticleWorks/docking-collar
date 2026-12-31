@@ -8,6 +8,10 @@ mcp_servers:
 
 tools:
   tool_search:
-    listing_max_tokens: 12000  # Keep larger catalogs visible to smaller models.
+    # Discovery uses the smaller of threshold_pct of context (default 5%) and
+    # listing_max_tokens. At 240k+ tokens, this allows full multi-service
+    # catalogs up to 12,000 tokens instead of the default 4,000.
+    listing_max_tokens: 12000
 
-# For a standalone profile, set gateway.multiplex_profiles: false.
+# A single profile needs no gateway flag. For a dedicated gateway, set
+# gateway.standalone: true in the named profile's config.yaml (temporary shim).
