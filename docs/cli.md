@@ -35,6 +35,23 @@ holds a lock for too long, the call fails with `CALL_RETRY` and changes nothing.
 [File transfer links](transfers.md) come only from a server over HTTP, so `call` needs
 `--http URL` for them.
 
+## collar doctor
+
+By default, `doctor` reads each folder, tries an unknown folder and reads again.
+Use `--track documents --path welcome.txt` to check one file.
+
+When connecting a client or after a release, check the running server instead:
+
+```sh
+collar doctor --mcp --config my-collar/collar.json --http http://127.0.0.1:8787/connector/mcp --token-file my-collar/keys/reader.token
+```
+
+This checks that the server accepts the key, identifies the agent and lists at least
+one tool with all four MCP hints on every entry. It calls `describe_tool` to read the
+schema of `connector_capabilities` when listed. Otherwise the report says `"read":"skipped"`.
+Use `--compact` to check the routers. A failure names the check and exits with status 1.
+The report leaves out keys, grants and tool results.
+
 ## collar configure
 
 ```sh

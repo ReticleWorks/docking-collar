@@ -87,7 +87,7 @@ func (a *application) registerTransfers() error {
 		}
 		if err := a.server.Register(mcp.NativeTool{
 			Name: tool.name, Family: mcp.Files, Description: tool.description, InputSchema: schema,
-			Annotations: map[string]bool{"readOnlyHint": !tool.write, "openWorldHint": false, "destructiveHint": tool.write},
+			Annotations: mcp.Annotations{ReadOnly: !tool.write, Destructive: tool.write}, // Each call mints a new link.
 			Allow: func(p authority.Principal) bool {
 				return slices.ContainsFunc(a.config.Tracks, func(track Track) bool {
 					return !(tool.write && track.ReadOnly) && fileGrant(p, track.Name, tool.write) == nil

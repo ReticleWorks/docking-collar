@@ -60,7 +60,7 @@ type client struct {
 func endpoint(raw string) (string, error) {
 	u, err := url.Parse(raw)
 	if err != nil || u.Hostname() == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || u.Scheme != "http" && u.Scheme != "https" {
-		return "", fmt.Errorf("--http %q must be a URL such as http://127.0.0.1:8787%s", raw, mcp.EndpointPath)
+		return "", fmt.Errorf("--http needs a URL without credentials, such as http://127.0.0.1:8787%s", mcp.EndpointPath)
 	}
 	if u.Scheme == "http" && !authority.IsLoopback(u.Hostname()) {
 		return "", errors.New("--http needs an https URL for a server on another computer")
@@ -96,14 +96,18 @@ func (c *client) close() {
 	}
 }
 
-// send starts an MCP session and returns one reply for each request.
-func (c *client) send(ctx context.Context, requests []exchange) ([]reply, error) {
+func handshake() []exchange {
 	start := 1
-	all := append([]exchange{
+	return []exchange{
 		{JSONRPC: "2.0", ID: &start, Method: "initialize", Params: map[string]any{"protocolVersion": protocolVersion,
 			"capabilities": map[string]any{}, "clientInfo": map[string]string{"name": "collar", "version": version.Version}}},
 		{JSONRPC: "2.0", Method: "notifications/initialized"},
-	}, requests...)
+	}
+}
+
+// send starts an MCP session and returns one reply for each request.
+func (c *client) send(ctx context.Context, requests []exchange) ([]reply, error) {
+	all := append(handshake(), requests...)
 	replies, err := c.exchange(ctx, all)
 	if err != nil {
 		return nil, err

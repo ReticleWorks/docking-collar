@@ -133,6 +133,10 @@ A `read` uses `GET`, or `POST` with a GraphQL query. A `write` uses `POST`, `PUT
 `PATCH`. A `DELETE` must be `destructive`. Mark any other route that loses data as
 `destructive` too: the server cannot know.
 
+For MCP hints, a `write` whose operation starts with the word `create`, `add` or
+`append` (for example `create_task`) is additive. Other writes and all `destructive`
+routes carry `destructiveHint: true`. This does not change the grants they need.
+
 `input_schema` is a small part of JSON Schema, and every value needs a limit:
 `maxLength` for a string, `minimum` and `maximum` for a number, `maxItems` for a list.
 Objects need `"additionalProperties": false`, or `maxProperties`. A value can also have

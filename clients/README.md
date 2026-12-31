@@ -10,4 +10,9 @@ your own paths, and add the entry to the client's file.
 - [hosted](hosted/Caddyfile) is for web and cloud agents, and `shell` for
   [CI](shell/github-actions.yml), [scripts and bots](shell/collar.py).
 
+For Hermes Agent, merge both `mcp_servers` and `tools` into your configuration.
+`lazy: false` loads schemas before a scheduled job or webhook starts.
+`tools.tool_search.listing_max_tokens: 12000` keeps larger catalogs visible to smaller
+models. Set `gateway.multiplex_profiles: false` for a standalone profile.
+
 No file contains a key. The HTTP entries read it from the variable `COLLAR_BEARER`.

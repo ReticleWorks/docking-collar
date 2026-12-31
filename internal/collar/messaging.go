@@ -87,7 +87,7 @@ func (a *application) registerMessaging(ctx context.Context) error {
 	for _, tool := range messageTools(box) {
 		if err := a.server.Register(mcp.NativeTool{
 			Name: tool.name, Family: mcp.Messages, Description: tool.description, InputSchema: tool.schema,
-			Annotations: map[string]bool{"readOnlyHint": tool.unknown == "", "openWorldHint": false},
+			Annotations: tool.annotations(),
 			Allow:       func(p authority.Principal) bool { return p.Row.Messages },
 			Denied: func(_ context.Context, call mcp.NativeCall) string {
 				return fmt.Sprintf("Agent %q may not use messages. The policy would need messages: true.", call.Principal.Identity)
@@ -107,6 +107,21 @@ type messageTool struct {
 	// read has none.
 	unknown string
 	run     func(ctx context.Context, agent string, args json.RawMessage) (any, error)
+}
+
+func (t messageTool) annotations() mcp.Annotations {
+	switch t.name {
+	case "agent_message_view", "agent_message_replay":
+		return mcp.Annotations{ReadOnly: true, Idempotent: true}
+	case "agent_message_subscribe":
+		return mcp.Annotations{Idempotent: true}
+	case "agent_message_send":
+		// A stop withdraws an earlier request. A request_key is optional.
+		return mcp.Annotations{Destructive: true}
+	default:
+		// Even inbox and wait can advance the notice acknowledgement.
+		return mcp.Annotations{Destructive: true, Idempotent: true}
+	}
 }
 
 var errArguments = errors.New("invalid arguments")

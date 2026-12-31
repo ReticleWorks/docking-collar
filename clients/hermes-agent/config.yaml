@@ -1,4 +1,11 @@
 mcp_servers:
   docking_collar:
+    lazy: false  # Load schemas before the first scheduled or webhook turn.
     command: "/path/to/collar"
     args: ["serve", "--stdio", "--config", "/path/to/my-collar/collar.json"]
+
+tools:
+  tool_search:
+    listing_max_tokens: 12000  # Keep larger catalogs visible to smaller models.
+
+# For a standalone profile, set gateway.multiplex_profiles: false.

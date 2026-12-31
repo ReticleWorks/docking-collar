@@ -174,6 +174,16 @@ func (p ProviderSpec) validate(validRef func(string) bool) error {
 	return nil
 }
 
+// MayReplace distinguishes additive writes from updates, including GraphQL
+// mutations. Treat an unfamiliar write as an update.
+func (s RouteSpec) MayReplace() bool {
+	if s.Effect != Write {
+		return s.Effect == Destructive
+	}
+	verb, _, _ := strings.Cut(s.Operation, "_")
+	return verb != "create" && verb != "add" && verb != "append"
+}
+
 func (s *RouteSpec) validate() error {
 	if err := s.Schema.compile(); err != nil {
 		return fmt.Errorf("input_schema: %w", err)

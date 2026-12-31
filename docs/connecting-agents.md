@@ -63,6 +63,9 @@ Good to know:
 - **Read-only.** Add `"--token-file", "/path/to/my-collar/keys/reader.token"` to the arguments.
 - **Large files.** [Transfer links](transfers.md) come only from a server over HTTP, which is door 2.
 - **Service tokens.** A client usually does not pass your shell's variables on. Use `file:` references, as the [packs](../packs#how-tokens-are-kept) do.
+- **Hermes Agent.** Both starters set `lazy: false` so scheduled jobs and webhooks see schemas
+  on the first turn. `tools.tool_search.listing_max_tokens: 12000` keeps larger catalogs visible
+  to smaller models. For a standalone profile, set `gateway.multiplex_profiles: false`.
 - **Gemini CLI** wants no underscore in a server name, so its entry is called `docking-collar`.
 - **Muse Code** does not start if `settings.json` has no `"schema_version": 1`.
 - **OpenCode** V2 expects servers under `mcp.servers`, not directly under `mcp`.
@@ -181,6 +184,10 @@ curl -fsS -T report.pdf "$UPLOAD_URL"
 [File transfers](transfers.md) has the limits. A proxy must forward `/transfers/`.
 
 ## Check that it works
+
+For HTTP, run [`collar doctor --mcp`](cli.md#collar-doctor) on setup and after each release.
+For a hosted OAuth client, [check that approvals stick](remote-clients.md#tool-approvals)
+before you disconnect a working app.
 
 Restart the client, and ask:
 

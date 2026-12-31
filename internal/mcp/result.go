@@ -8,11 +8,19 @@ import (
 	"github.com/ReticleWorks/docking-collar/internal/envelope"
 )
 
+// Annotations keeps false hints on the wire.
+type Annotations struct {
+	ReadOnly    bool `json:"readOnlyHint"`
+	Destructive bool `json:"destructiveHint"`
+	Idempotent  bool `json:"idempotentHint"`
+	OpenWorld   bool `json:"openWorldHint"`
+}
+
 type tool struct {
-	Name        string          `json:"name"`
-	Description string          `json:"description"`
-	InputSchema any             `json:"inputSchema"`
-	Annotations map[string]bool `json:"annotations,omitempty"`
+	Name        string      `json:"name"`
+	Description string      `json:"description"`
+	InputSchema any         `json:"inputSchema"`
+	Annotations Annotations `json:"annotations"`
 	family      Family
 }
 

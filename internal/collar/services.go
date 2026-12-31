@@ -107,7 +107,7 @@ func (a *application) registerHTTPServices(context.Context) error {
 			Name: name, Family: mcp.Services, Description: route.Description, InputSchema: schema, Profiles: route.Profiles,
 			Unlisted:    name != route.Name,
 			AuthorizeAs: func(json.RawMessage) string { return route.Name },
-			Annotations: map[string]bool{"readOnlyHint": readOnly, "openWorldHint": true, "destructiveHint": route.Effect == specengine.Destructive},
+			Annotations: mcp.Annotations{ReadOnly: readOnly, Idempotent: readOnly, Destructive: route.MayReplace()},
 			Allow:       func(p authority.Principal) bool { return serviceGrant(p, service, route) == nil },
 			Denied: func(_ context.Context, call mcp.NativeCall) string {
 				if !readOnly {
@@ -231,7 +231,8 @@ func (a *application) registerMCPServices(context.Context) error {
 		for tool, rule := range config.Tools {
 			if err := a.server.Register(mcp.NativeTool{
 				Name: "svc_" + config.Name + "_" + tool, Family: mcp.Services, Description: rule.Description, InputSchema: rule.InputSchema,
-				Annotations: map[string]bool{"readOnlyHint": true, "openWorldHint": true},
+				// The remote server controls what its tool can reach.
+				Annotations: mcp.Annotations{ReadOnly: true, Idempotent: true, OpenWorld: true},
 				Allow:       func(p authority.Principal) bool { return grant(p) == nil },
 				Denied:      func(_ context.Context, call mcp.NativeCall) string { return errorText(grant(call.Principal)) },
 				Handle: func(ctx context.Context, call mcp.NativeCall) mcp.NativeResult {

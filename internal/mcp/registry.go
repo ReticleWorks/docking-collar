@@ -32,7 +32,7 @@ type NativeTool struct {
 	Family      Family
 	Description string
 	InputSchema json.RawMessage
-	Annotations map[string]bool
+	Annotations Annotations
 	// Profiles optionally limits the tool to these tool profiles. "full" is the
 	// name of a session that selects no profile.
 	Profiles []string
@@ -105,6 +105,12 @@ func (s *Server) visible(ctx context.Context, p authority.Principal) []tool {
 	for name, def := range s.tools {
 		if !def.Unlisted && inProfile(profile, def) && def.Allow(p) && s.permits(p, name) {
 			tools = append(tools, tool{def.Name, def.Description, def.InputSchema, def.Annotations, def.Family})
+		}
+	}
+	// call_tool can reach any visible service.
+	for i := range tools {
+		if tools[i].Name == "call_tool" {
+			tools[i].Annotations.OpenWorld = slices.ContainsFunc(tools, func(t tool) bool { return t.Annotations.OpenWorld })
 		}
 	}
 	slices.SortFunc(tools, func(a, b tool) int { return strings.Compare(a.Name, b.Name) })
@@ -250,7 +256,18 @@ func compactOf(ctx context.Context) bool { v, _ := ctx.Value(compactKey{}).(bool
 
 func routers(tools []tool) []tool {
 	grouped := map[Family][]string{}
+	hints := map[Family]Annotations{}
 	for _, t := range tools {
+		// A router promises only what every tool in the group can promise.
+		h, ok := hints[t.family]
+		if !ok {
+			h = Annotations{ReadOnly: true, Idempotent: true}
+		}
+		h.ReadOnly = h.ReadOnly && t.Annotations.ReadOnly
+		h.Idempotent = h.Idempotent && t.Annotations.Idempotent
+		h.Destructive = h.Destructive || t.Annotations.Destructive
+		h.OpenWorld = h.OpenWorld || t.Annotations.OpenWorld
+		hints[t.family] = h
 		grouped[t.family] = append(grouped[t.family], t.Name)
 	}
 	var out []tool
@@ -266,7 +283,7 @@ func routers(tools []tool) []tool {
 			},
 			"required": []string{"name", "arguments"}, "additionalProperties": false,
 		})
-		out = append(out, tool{Name: routerNames[family], InputSchema: json.RawMessage(schema), family: family,
+		out = append(out, tool{Name: routerNames[family], Annotations: hints[family], InputSchema: json.RawMessage(schema), family: family,
 			Description: fmt.Sprintf("Call one of the %s tools by name. For its arguments, call core_call with name describe_tool first.", family)})
 	}
 	return out
